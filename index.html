@@ -7,7 +7,7 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EKKO Studio - PRO Edition</title>
+    <title>EKKO Studio - Edición PRO</title>
     <!-- Paper.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/paper.js/0.12.17/paper-full.min.js"></script>
     <!-- FontAwesome para los íconos de la barra flotante -->
@@ -29,15 +29,15 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
          captura real de la interfaz (producto + texto + cinta). -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="EKKO Studio">
-    <meta property="og:title" content="EKKO Studio - PRO Edition">
+    <meta property="og:title" content="EKKO Studio - Edición PRO">
     <meta property="og:description" content="Diseña y vectoriza sobre mockups reales: texto a vector, booleanas, exportación a 300 DPI y más.">
     <meta property="og:image" content="https://ekko-studio-ekko-s-projects2.vercel.app/ASSETS/ui/og-ekko-studio.png">
     <meta property="og:image:width" content="2400">
     <meta property="og:image:height" content="1260">
-    <meta property="og:image:alt" content="EkkO Studio - interfaz de diseño con producto y cinta de herramientas">
+    <meta property="og:image:alt" content="EKKO Studio - interfaz de diseño con producto y cinta de herramientas">
     <meta property="og:url" content="https://ekko-studio-ekko-s-projects2.vercel.app/">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="EKKO Studio - PRO Edition">
+    <meta name="twitter:title" content="EKKO Studio - Edición PRO">
     <meta name="twitter:description" content="Diseña y vectoriza sobre mockups reales: texto a vector, booleanas, exportación a 300 DPI y más.">
     <meta name="twitter:image" content="https://ekko-studio-ekko-s-projects2.vercel.app/ASSETS/ui/og-ekko-studio.png">
     <style>
@@ -506,7 +506,7 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
                 window.__ekkoSocioPinOK ? [
                 '  <div style="font-size:11px;color:#475569;margin-top:12px;">GENERADOR DE CÓDIGOS PARA TUS SOCIOS:</div>',
                 '  <div style="display:flex;gap:6px;margin-top:4px;">',
-                '    <input id="ekkoSocioPalabra" maxlength="24" placeholder="palabra p/ el socio" style="' + SOCIO_CSS_INPUT + 'margin-top:0;text-transform:uppercase;">',
+                '    <input id="ekkoSocioPalabra" maxlength="24" placeholder="palabra para el socio" style="' + SOCIO_CSS_INPUT + 'margin-top:0;text-transform:uppercase;">',
                 '    <button type="button" onclick="window.__ekkoSocioGenerar()" style="padding:0 14px;border:none;border-radius:8px;background:#a16207;color:#fff;cursor:pointer;font-size:12px;font-weight:bold;">Crear</button>',
                 '  </div>',
                 '  <div id="ekkoSocioCodigoNuevo" style="font-size:14px;font-weight:bold;color:#15803d;margin-top:8px;user-select:all;"></div>'
@@ -655,38 +655,38 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
         <div id="topBar" data-panel="top" data-panel-mode="expanded">
             <div class="top-group">
                 <button class="btn-action" onclick="openAssetLoader()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-cargar"></use></svg> Cargar Imagen / SVG
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-cargar"></use></svg> Cargar Imagen / SVG
                 </button>
                 <button class="btn-action" id="btnAddText">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-texto"></use></svg> Agregar Texto
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-texto"></use></svg> Agregar Texto
                 </button>
                 <button class="btn-action" id="btnAddQR">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-qr"></use></svg> QR
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-qr"></use></svg> QR
                 </button>
             </div>
 
             <div class="top-group">
                 <button data-fusion-btn="fusion" class="btn-action" data-ekko-command="performSmartFusion">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-fusionar"></use></svg> Fusionar
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-fusionar"></use></svg> Fusionar
                 </button>
                 <button data-fusion-btn="unfusion" class="btn-action" data-ekko-command="releaseSmartFusion">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-separar"></use></svg> Quitar Fusión
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-separar"></use></svg> Quitar Fusión
                 </button>
                 <button id="proBtnCalado" data-fusion-btn="calado" class="btn-action" onclick="convertSelectionToCalado()" title="Convertir vector en calado">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-calado"></use></svg> Calado
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-calado"></use></svg> Calado
                 </button>
                 <button id="proBtnRellenar" data-fusion-btn="rellenar" data-ekko-command="rellenar" class="btn-action" title="Rellenar hueco">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-rellenar"></use></svg> Rellenar
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-rellenar"></use></svg> Rellenar
                 </button>
-                    <button id="proBtnSolidHole" data-fusion-btn="solidHole" data-ekko-command="solidHole" class="btn-action" title="Intercambiar solidos y huecos reales"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-solidos-huecos"></use></svg> Sólidos ⇄ Huecos</button>
+                    <button id="proBtnSolidHole" data-fusion-btn="solidHole" data-ekko-command="solidHole" class="btn-action" title="Intercambiar sólidos y huecos reales"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-solidos-huecos"></use></svg> Sólidos ⇄ Huecos</button>
                 <button id="proBtnUngroup" data-fusion-btn="ungroup" data-ekko-command="ungroup" class="btn-action">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-desagrupar"></use></svg> Desagrupar
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-desagrupar"></use></svg> Desagrupar
                 </button>
                 <button id="proBtnDecomposeVector" data-fusion-btn="decomposeVector" data-ekko-command="decomposeVector" class="btn-action" title="Descomponer vector">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-descomponer"></use></svg> Descomponer Vector
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-descomponer"></use></svg> Descomponer Vector
                 </button>
                 <button data-fusion-btn="editNodes" class="btn-action" onclick="toggleNodeEditMode()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-nodos"></use></svg> Editar Nodos
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-nodos"></use></svg> Editar Nodos
                 </button>
                 <!-- Ronda 10: la TIJERA al lado de Editar Nodos, en la misma banda
                      de geometría. Va ACÁ y no en #contextual-toolbar porque en modo
@@ -697,66 +697,66 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
                      conoce; un comando nuevo se caería ahí y el onclick nunca llegaría
                      (medido: clic al botón y el modo siguió en "select"). -->
                 <button id="proBtnTijera" data-fusion-btn="cutSegment" data-ekko-tijera="1" class="btn-action" onclick="window.EKKO_TIJERA?.toggle()" title="Tijera: clic en el pedazo de trazo que querés afuera. Shift + clic parte sin borrar.">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-corte"></use></svg> Tijera
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-corte"></use></svg> Tijera
                 </button>
                 <button id="proBtnTextToVector" data-fusion-btn="textToVector" class="btn-action" onclick="convertTextToVector()" title="Convertir texto a vector">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-vectorizar"></use></svg> Texto a Vector
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-vectorizar"></use></svg> Texto a Vector
                 </button>
             </div>
 
             <div class="top-group">
                 <button data-fusion-btn="removeBg" class="btn-action" onclick="removeBackground()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-quitar-fondo"></use></svg> Quitar Fondo
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-quitar-fondo"></use></svg> Quitar Fondo
                 </button>
                 <button data-fusion-btn="editCutout" class="btn-action" data-ekko-command="abrirEditorFondo" title="Corregir a mano el recorte ya quitado (borrar o restaurar)">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-lapiz"></use></svg> Editar Fondo
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-lapiz"></use></svg> Editar Fondo
                 </button>
                 <button data-fusion-btn="traceImage" class="btn-action" data-ekko-command="traceImage">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-trazar"></use></svg> Trazar Imagen
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-trazar"></use></svg> Trazar Imagen
                 </button>
                 <button data-fusion-btn="editFusionImage" class="btn-action" onclick="enterFusionEditMode()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-editar-imagen"></use></svg> Editar Imagen
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-editar-imagen"></use></svg> Editar Imagen
                 </button>
             </div>
 
             <div class="top-group">
                 <button data-fusion-btn="group" class="btn-action" onclick="groupSelectedItems()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-agrupar"></use></svg> Agrupar
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-agrupar"></use></svg> Agrupar
                 </button>
                 <button data-fusion-btn="align" class="btn-action" onclick="alignSelection()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-alinear"></use></svg> Alinear
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-alinear"></use></svg> Alinear
                 </button>
                 <button data-fusion-btn="distribute" class="btn-action" onclick="distributeSelection()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-distribuir"></use></svg> Distribuir
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-distribuir"></use></svg> Distribuir
                 </button>
                 <button data-fusion-btn="outline" class="btn-action" data-ekko-command="contorno">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-contorno"></use></svg> Contorno
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-contorno"></use></svg> Contorno
                 </button>
             </div>
 
             <div class="top-group">
-                <button class="btn-action" id="btnAuditVectors" data-fusion-btn="audit" title="Auditar vectores, huecos reales y líneas de corte"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-auditar"></use></svg> Auditar Vectores</button>
+                <button class="btn-action" id="btnAuditVectors" data-fusion-btn="audit" title="Auditar vectores, huecos reales y líneas de corte"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-auditar"></use></svg> Auditar Vectores</button>
                  <button data-fusion-btn="zoom" class="btn-action" onclick="zoomToFit()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-vista"></use></svg> Ajustar Vista
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-vista"></use></svg> Ajustar Vista
                 </button>
                 <button data-fusion-btn="rulers" class="btn-action" onclick="toggleRulers()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-reglas"></use></svg> Reglas
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-reglas"></use></svg> Reglas
                 </button>
                 <button data-fusion-btn="guides" class="btn-action" onclick="toggleGuides()">
-                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-guias"></use></svg> Guías
+                    <svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-guias"></use></svg> Guías
                 </button>
             </div>
 
             <div class="top-group" id="topBooleanGroup" aria-label="Operaciones booleanas">
-                <button class="btn-action" id="proBtnBooleanUnion" data-ekko-command="booleanUnion" title="Unión: pegar todas las formas en una sola pieza (verde = queda, rojo = se quita)"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-union"></use></svg> Unión</button>
-                <button class="btn-action" id="proBtnBooleanSubtract" data-ekko-command="booleanSubtract" title="Restar: la forma de ARRIBA le saca su pedazo pisado a la de abajo (en rojo se ve lo que desaparece)"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-restar"></use></svg> Restar</button>
-                <button class="btn-action" id="proBtnBooleanIntersect" data-ekko-command="booleanIntersect" title="Intersección: dejar SOLO el pedazo donde todas las formas se pisan entre sí. Si no se pisan, no queda nada (se avisa en rojo)"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-interseccion"></use></svg> Intersección</button>
-                <button class="btn-action" id="proBtnBooleanDifference" data-ekko-command="booleanDifference" title="Diferencia: quitar de cada forma el pedazo pisado; quedan las dos partes que NO se superponen"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-diferencia"></use></svg> Diferencia</button>
+                <button class="btn-action" id="proBtnBooleanUnion" data-ekko-command="booleanUnion" title="Unión: pegar todas las formas en una sola pieza (verde = queda, rojo = se quita)"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-union"></use></svg> Unión</button>
+                <button class="btn-action" id="proBtnBooleanSubtract" data-ekko-command="booleanSubtract" title="Restar: la forma de ARRIBA le saca su pedazo pisado a la de abajo (en rojo se ve lo que desaparece)"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-restar"></use></svg> Restar</button>
+                <button class="btn-action" id="proBtnBooleanIntersect" data-ekko-command="booleanIntersect" title="Intersección: dejar SOLO el pedazo donde todas las formas se pisan entre sí. Si no se pisan, no queda nada (se avisa en rojo)"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-interseccion"></use></svg> Intersección</button>
+                <button class="btn-action" id="proBtnBooleanDifference" data-ekko-command="booleanDifference" title="Diferencia: quitar de cada forma el pedazo pisado; quedan las dos partes que NO se superponen"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-diferencia"></use></svg> Diferencia</button>
             </div>
 
             <div id="selectionInfo">Selecciona un producto para comenzar</div>
-            <button id="btnTopTextCurve" data-fusion-btn="curvar" class="btn-action" title="Curvar texto"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-curvar"></use></svg> Curvar</button>
-            <button id="btnTopTextSpacing" data-fusion-btn="espaciar" class="btn-action" title="Espaciar texto"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=19#ekko-separar"></use></svg> Espaciar</button>
+            <button id="btnTopTextCurve" data-fusion-btn="curvar" class="btn-action" title="Curvar texto"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-curvar"></use></svg> Curvar</button>
+            <button id="btnTopTextSpacing" data-fusion-btn="espaciar" class="btn-action" title="Espaciar texto"><svg class="ekko-ic" aria-hidden="true"><use href="ASSETS/ui/ekko-icons.svg?v=20#ekko-espaciar"></use></svg> Espaciar</button>
             <div id="topPanelControls" class="top-panel-controls" aria-label="Controles de paneles">
                 <button id="topPanelCompact" type="button" class="panel-icon-btn" title="Contraer/expandir panel superior" aria-label="Contraer o expandir panel superior">⌃</button>
                 <button id="topPanelOverflow" type="button" class="panel-overflow-btn" data-panel-menu="visibility" title="Más herramientas" aria-label="Más herramientas">⋮</button>
@@ -791,8 +791,8 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
                     <label class="toolbar-number-label" title="Ancho real en milímetros">Ancho <input id="ctxWidth" type="number" min="0" step="0.01" class="toolbar-input-number" placeholder="mm"></label>
                     <button id="btnSizeLockContext" type="button" class="toolbar-btn size-lock-btn" aria-pressed="true" title="Proporción bloqueada: al cambiar Ancho o Alto se ajusta el otro valor" style="width:30px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:15px;">🔒</button>
                     <label class="toolbar-number-label" title="Alto real en milímetros">Alto <input id="ctxHeight" type="number" min="0" step="0.01" class="toolbar-input-number" placeholder="mm"></label>
-                    <label class="toolbar-number-label" title="Ángulo de rotación en grados; Mixto indica ángulos diferentes">Rot <input id="ctxRotation" type="text" inputmode="decimal" class="toolbar-input-number" placeholder="°"></label>
-                        <label class="toolbar-number-label" title="Tamaño de fuente en puntos">Tamano <input id="objFontSize" type="number" min="5" max="250" step="1" class="toolbar-input-number" placeholder="pt" style="width:56px;padding:3px 4px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;"></label>                         <label class="toolbar-number-label" title="Radio de curvatura del texto">Radio <input id="objCurveRadius" type="number" min="1" step="1" value="" class="toolbar-input-number" placeholder="radio" style="width:56px;padding:3px 4px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;"></label>                         <span class="toolbar-number-label" title="Ángulo de curvado en grados">Ángulo <span id="objBendAngleVal" class="toolbar-angle-readout">0°</span></span>                         <div id="objTextSpacingSlider" class="toolbar-slider-container" title="Espaciado: negativo junta las letras (p/ soldar), positivo abre">                             <i class="fas fa-arrows-left-right"></i> <input type="range" min="-100" max="400" step="0.5" value="0">                             <span id="objSpacingVal" class="toolbar-angle-readout">0</span>                         </div>                         <label class="toolbar-number-label">Espacio <input id="objTextSpacing" type="number" step="1" value="0" class="toolbar-input-number" title="Espacio entre letras: negativo junta (p/ soldar), positivo abre. Rueda, flechas o barra" style="width:56px;padding:3px 4px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;"></label>
+                    <label class="toolbar-number-label" title="Ángulo de rotación en grados; Mixto indica ángulos diferentes">Rotación <input id="ctxRotation" type="text" inputmode="decimal" class="toolbar-input-number" placeholder="°"></label>
+                        <label class="toolbar-number-label" title="Tamaño de fuente en puntos">Tamaño <input id="objFontSize" type="number" min="5" max="250" step="1" class="toolbar-input-number" placeholder="pt" style="width:56px;padding:3px 4px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;"></label>                         <label class="toolbar-number-label" title="Radio de curvatura del texto">Radio <input id="objCurveRadius" type="number" min="1" step="1" value="" class="toolbar-input-number" placeholder="radio" style="width:56px;padding:3px 4px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;"></label>                         <span class="toolbar-number-label" title="Ángulo de curvado en grados">Ángulo <span id="objBendAngleVal" class="toolbar-angle-readout">0°</span></span>                         <div id="objTextSpacingSlider" class="toolbar-slider-container" title="Espaciado: negativo junta las letras (para soldar), positivo abre">                             <i class="fas fa-arrows-left-right"></i> <input type="range" min="-100" max="400" step="0.5" value="0">                             <span id="objSpacingVal" class="toolbar-angle-readout">0</span>                         </div>                         <label class="toolbar-number-label">Espacio <input id="objTextSpacing" type="number" step="1" value="0" class="toolbar-input-number" title="Espacio entre letras: negativo junta (para soldar), positivo abre. Rueda, flechas o barra" style="width:56px;padding:3px 4px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;"></label>
 
                 </div>
                 <div class="toolbar-divider"></div>
@@ -802,7 +802,7 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
                     <button data-fusion-btn="unfusion" class="toolbar-btn" data-ekko-command="releaseSmartFusion" title="Quitar Fusión"><i class="fas fa-unlink"></i> Quitar Fusión</button>
                     <button data-fusion-btn="calado" class="toolbar-btn" onclick="convertSelectionToCalado()" title="Convertir vector en calado"><i class="fas fa-object-ungroup" style="color:#334155;"></i> Calado</button>
                     <button data-fusion-btn="rellenar" data-ekko-command="rellenar" class="toolbar-btn" title="Rellenar hueco"><i class="fas fa-fill-drip" style="color:#334155;"></i> Rellenar</button>
-                    <button id="btnCtxSolidHole" data-fusion-btn="solidHole" data-ekko-command="solidHole" class="toolbar-btn" title="Intercambiar solidos y huecos reales de una sola vez"><i class="fas fa-right-left"></i> Sólidos ⇄ Huecos</button>
+                    <button id="btnCtxSolidHole" data-fusion-btn="solidHole" data-ekko-command="solidHole" class="toolbar-btn" title="Intercambiar sólidos y huecos reales de una sola vez"><i class="fas fa-right-left"></i> Sólidos ⇄ Huecos</button>
                     <button id="btnCtxUngroup" data-fusion-btn="ungroup" data-ekko-command="ungroup" class="toolbar-btn" title="Desagrupar"><i class="fas fa-object-ungroup"></i> Desagrupar</button>
                     <button id="btnCtxDecomposeVector" data-fusion-btn="decomposeVector" data-ekko-command="decomposeVector" class="toolbar-btn" title="Descomponer vector"><i class="fas fa-vector-square"></i> Descomponer Vector</button>
                     <button data-fusion-btn="editNodes" class="toolbar-btn" onclick="toggleNodeEditMode()" title="Editar Nodos"><i class="fas fa-bezier-curve"></i> Editar Nodos</button>
@@ -883,7 +883,7 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
             <div id="ventana-editar-fondo" style="display:none;">
 
                 <canvas id="lienzo-editar-fondo" class="vfond__lienzo" role="img"
-                        aria-label="Lienzo de edicion del recorte"></canvas>
+                        aria-label="Lienzo de edición del recorte"></canvas>
 
                 <aside class="vfond__panel">
                     <h2 class="vfond__titulo">Editar Fondo</h2>
@@ -907,7 +907,7 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
                         </button>
                     </div>
 
-                    <div class="vfond__seg" role="group" aria-label="Como elegir la zona">
+                    <div class="vfond__seg" role="group" aria-label="Cómo elegir la zona">
                         <button type="button" id="modo-asistido" class="vfond__segb is-activo" aria-pressed="true" title="Toca una zona y se selecciona sola (A)">Asistido</button>
                         <button type="button" id="modo-manual" class="vfond__segb" aria-pressed="false" title="Pinta con el pincel (M)">Manual</button>
                     </div>
@@ -964,10 +964,10 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
                         <div class="vfond__fila">
                             <label class="vfond__miniet" id="etiqueta-halo" for="borde-halo">Halo</label>
                             <input type="range" id="borde-halo" min="0" max="100" step="1" value="100"
-                                   aria-labelledby="etiqueta-halo" title="Cuanto del color del fondo viejo se saca del borde. Sube si al cambiar de fondo queda un filete del color anterior; baja a 0 para dejar el color tal como esta en la foto.">
+                                   aria-labelledby="etiqueta-halo" title="Cuánto del color del fondo viejo se saca del borde. Sube si al cambiar de fondo queda un filete del color anterior; baja a 0 para dejar el color tal como está en la foto.">
                             <span class="vfond__num" id="borde-halo-val">100%</span>
                         </div>
-                        <div class="vfond__miniet" id="halo-nota">Saca el tinte del fondo en toda la franja. Si el borde se ve plano, bajalo.</div>
+                        <div class="vfond__miniet" id="halo-nota">Sacá el tinte del fondo de toda la franja. Si el borde se ve plano, bajá el valor.</div>
                     </div>
 
                     <!-- Zoom de la ventana. El modulo ya manejaba estos ids y no
@@ -1124,16 +1124,16 @@ VERSIÓN: v46.5_FUSION — Paneles sincronizados + Carga unificada + Botones din
     <input type="file" id="svgPicker" class="hidden-picker" accept=".svg" multiple>
 
     <div id="ekkoTextPanelParking" class="ekko-text-panel-parking" aria-hidden="true" inert>
-        <div id="ctxTextCurvature" class="toolbar-slider-container" title="Curvatura de texto: el angulo es el valor maestro. 360 cierra el anillo (virola completa)">
+        <div id="ctxTextCurvature" class="toolbar-slider-container" title="Curvatura de texto: el ángulo es el valor maestro. 360 cierra el anillo (virola completa)">
             <i class="fas fa-heading"></i> <input type="range" min="-360" max="360" step="0.5" value="0">
             <span id="ctxBendAngleVal" class="toolbar-angle-readout" title="Ángulo de curvado">0°</span>
         </div>
-        <label class="toolbar-number-label">Radio <input id="ctxCurveRadius" type="number" min="1" step="1" value="" placeholder="auto" class="toolbar-input-number" title="Radio del arco. Vacio = lo calcula solo del angulo. Si lo escribis, el angulo se recalcula para conservar el largo del texto"></label>
+        <label class="toolbar-number-label">Radio <input id="ctxCurveRadius" type="number" min="1" step="1" value="" placeholder="automático" class="toolbar-input-number" title="Radio del arco. Vacío = lo calcula solo del ángulo. Si lo escribís, el ángulo se recalcula para conservar el largo del texto"></label>
         <div id="ctxTextSpacingSlider" class="toolbar-slider-container" title="Espaciado: negativo junta las letras (para soldar), positivo abre. Arrastrá y el texto se reacomoda en vivo">
             <i class="fas fa-arrows-left-right"></i> <input type="range" min="-100" max="400" step="0.5" value="0">
             <span id="ctxSpacingVal" class="toolbar-angle-readout" title="Espaciado actual">0</span>
         </div>
-        <label class="toolbar-number-label">Espacio <input id="ctxTextSpacing" type="number" step="1" value="0" class="toolbar-input-number" title="Espacio entre letras: negativo junta (p/ soldar), positivo abre. Usá rueda, flechas o la barra"></label>
+        <label class="toolbar-number-label">Espacio <input id="ctxTextSpacing" type="number" step="1" value="0" class="toolbar-input-number" title="Espacio entre letras: negativo junta (para soldar), positivo abre. Usá rueda, flechas o la barra"></label>
         <button class="toolbar-btn" id="btnCtxRotateLetters" data-fusion-btn="ctxRotateLetters" title="Orientación de las letras al curvar: sobre la línea o verticales"><i class="fas fa-sync-alt"></i> Girar letras</button>
     </div>
 
