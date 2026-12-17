@@ -357,6 +357,16 @@ import * as FONDO from './fondoStore.js';
         baseCruda: null,
         baseAncho: 0,
         baseAlto: 0,
+        // Caja de la foto DENTRO de la entrada del modelo, tal como se uso al
+        // recortar. `caja` cambia a marco completo cuando la mascara pasa a
+        // resolucion de trabajo; esta se conserva para poder RECALCULAR el
+        // perfil (Borde/Suavizar) sobre la mascara cruda despues de Editar
+        // Fondo. Sin ella, mover Borde no tenia ningun efecto (v11.44).
+        cajaBase: null,
+        // Firma de los parametros con los que se genero la mascara final.
+        // Si el cliente mueve Borde/Suavizar, la firma cambia y hay que
+        // reprocesar desde `baseCruda` antes de recomponer.
+        perfilAplicado: '',
         // Sello de la foto en curso. Cada `quitarFondo` lo incrementa y las
         // claves de las caches del retoque (rejilla de color, capas) lo
         // incluyen: su clave era solo el TAMANO de la mascara y con dos fotos
@@ -921,6 +931,29 @@ import * as FONDO from './fondoStore.js';
         const a = perfilMemo[i];
         const b = perfilMemo[i + 1 < PERFIL_TAM ? i + 1 : PERFIL_TAM - 1];
         return a + (b - a) * f;
+    }
+
+    /**
+     * Firma de TODOS los parametros que cambian la silueta. Si cambia, la
+     * mascara final quedo vieja: hay que reconstruirla desde `baseCruda`
+     * antes de recomponer (ver `reprocesarPerfilMascara`).
+     */
+    function firmaPerfilMascara() {
+        return [
+            CFG.BORDE, CFG.SUAVIZADO, CFG.FILO, CFG.AFINADO, CFG.GEO,
+            CFG.GEO_NUCLEO, CFG.GEO_UMBRAL, CFG.GEO_GROSOR, CFG.SOLIDIFICAR,
+            CFG.SOLIDIFICAR_RADIO, CFG.REFINAR_BORDE, CFG.REFINAR_RADIO,
+            CFG.REFINAR_EPS, CFG.BORDE_CONTRASTE, CFG.BORDE_SUAVIZADO, CFG.PERFIL
+        ].map(v => typeof v === 'number' ? v.toFixed(6) : String(v)).join('|');
+    }
+
+    /** Lee el canal alfa de un lienzo como Float32 0..1. */
+    function alfaDesdeLienzo(lienzo, ancho, alto) {
+        const px = lienzo.getContext('2d', { willReadFrequently: true })
+            .getImageData(0, 0, ancho, alto).data;
+        const alfa = new Float32Array(ancho * alto);
+        for (let i = 0; i < alfa.length; i++) alfa[i] = px[i * 4 + 3] / 255;
+        return alfa;
     }
 
     /**
@@ -2081,6 +2114,7 @@ import * as FONDO from './fondoStore.js';
                 caja.dw = r.w; caja.dh = r.h; caja.ox = 0; caja.oy = 0;
             }
             ESTADO.caja = caja;
+            ESTADO.cajaBase = { ...caja };
 
             const lienzo = componerRecorte(r.alfa, r.w, r.h, elemento, aw, ah, caja, false);
 
@@ -2090,12 +2124,14 @@ import * as FONDO from './fondoStore.js';
             // esa alfa y no tenga que reprocesarla (ver `mascaraATrabajo`).
             ESTADO.mascaraFinal = false;
             ESTADO.alfaIA = null;
+            ESTADO.perfilAplicado = '';
             try {
                 const aLienzo = lienzo.getContext('2d', { willReadFrequently: true })
                     .getImageData(0, 0, aw, ah).data;
                 const alfaIA = new Float32Array(aw * ah);
                 for (let i = 0; i < alfaIA.length; i++) alfaIA[i] = aLienzo[i * 4 + 3] / 255;
                 ESTADO.alfaIA = alfaIA;
+                ESTADO.perfilAplicado = firmaPerfilMascara();
             } catch (_) { /* sin alfaIA el retoque la recalcula al abrir */ }
 
             // ==================================================================
@@ -2270,6 +2306,8 @@ import * as FONDO from './fondoStore.js';
         ESTADO.mascara = null;
         ESTADO.mascaraFinal = false;
         ESTADO.alfaIA = null;
+        ESTADO.cajaBase = null;
+        ESTADO.perfilAplicado = '';
         RETOQUE.capasClave = '';
         RETOQUE.capasSucias = true;
         ESTADO.listo = false;
@@ -2478,6 +2516,65 @@ import * as FONDO from './fondoStore.js';
         }
     }
 
+    /**
+     * Reconstruye la mascara FINAL desde la cruda del modelo cuando el perfil
+     * Borde/Suavizar cambio despues de abrir/cerrar "Editar Fondo".
+     *
+     * El defecto medido (v11.44): al confirmar el retoque la mascara queda a
+     * resolucion de trabajo con `mascaraFinal = true`. A partir de ahi
+     * `componerRecorte(..., yaFinal)` NO vuelve a aplicar el perfil, asi que
+     * mover Borde en la tira de parametros cambiaba el numero pero no un solo
+     * pixel. Suavizar "parecia" funcionar solo por el aerografo de color.
+     *
+     * Aqui se recompone la BASE desde `baseCruda` + `cajaBase` con el perfil
+     * NUEVO, y se le vuelve a sumar el delta que el cliente haya pintado a
+     * mano (`actual - alfaIA`). Asi el trazo se conserva y el perfil vuelve a
+     * mandar sobre la silueta.
+     */
+    function reprocesarPerfilMascara(fuente, aw, ah) {
+        const firma = firmaPerfilMascara();
+        if (!ESTADO.mascaraFinal || firma === ESTADO.perfilAplicado) return true;
+        const bw = ESTADO.baseAncho, bh = ESTADO.baseAlto;
+        const crudo8 = ESTADO.baseCruda;
+        const actual = ESTADO.mascara;
+        const baseAnterior = ESTADO.alfaIA;
+        const cajaBase = ESTADO.cajaBase;
+        if (!fuente || !(aw > 0) || !(ah > 0) || !crudo8
+            || !(bw > 0) || !(bh > 0) || crudo8.length !== bw * bh
+            || !cajaBase || !actual || actual.length !== aw * ah
+            || !baseAnterior || baseAnterior.length !== aw * ah) return false;
+
+        try {
+            const crudo = new Float32Array(crudo8.length);
+            for (let i = 0; i < crudo.length; i++) crudo[i] = crudo8[i] / 255;
+            const lienzo = componerRecorte(crudo, bw, bh, fuente, aw, ah, cajaBase, false);
+            const nuevaBase = alfaDesdeLienzo(lienzo, aw, ah);
+            const nueva = new Float32Array(nuevaBase.length);
+            for (let i = 0; i < nueva.length; i++) {
+                const delta = actual[i] - baseAnterior[i];
+                const v = nuevaBase[i] + delta;
+                nueva[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+            }
+            ESTADO.mascara = nueva;
+            ESTADO.mascaraAncho = aw;
+            ESTADO.mascaraAlto = ah;
+            ESTADO.mascaraFinal = true;
+            ESTADO.caja = { ox: 0, oy: 0, dw: aw, dh: ah };
+            ESTADO.alfaIA = nuevaBase;
+            ESTADO.perfilAplicado = firma;
+            RETOQUE.capasClave = '';
+            RETOQUE.capasSucias = true;
+            RETOQUE.capaRecorte = null;
+            RETOQUE.capaMascara = null;
+            RETOQUE.mascaraClave = '';
+            historialRebasarPerfil(nuevaBase, baseAnterior);
+            return true;
+        } catch (e) {
+            ESTADO.ultimoError = e;
+            return false;
+        }
+    }
+
     function ajustarBorde(clave, valor) {
         const v = Math.max(0, Math.min(1, Number(valor)));
         // 'recomponer' no cambia ningun parametro: es la via para que el retoque
@@ -2531,6 +2628,9 @@ import * as FONDO from './fondoStore.js';
                     ESTADO.pendientes = 0;
                     ESTADO.recomponiendo = false;
                     return;
+                }
+                if (!reprocesarPerfilMascara(fuente, aw, ah) && ESTADO.mascaraFinal) {
+                    ESTADO.ultimoError = new Error('No se pudo recalcular el perfil sobre la máscara original.');
                 }
                 const lienzo = componerRecorte(
                     ESTADO.mascara, ESTADO.mascaraAncho, ESTADO.mascaraAlto, fuente, aw, ah,
@@ -3791,6 +3891,7 @@ import * as FONDO from './fondoStore.js';
         const ah = ESTADO.lienzoTrabajo ? ESTADO.lienzoTrabajo.ah : 0;
         if (!ESTADO.mascara || !(aw > 0) || !(ah > 0)) return false;
         if (ESTADO.mascaraFinal && ESTADO.mascaraAncho === aw && ESTADO.mascaraAlto === ah) {
+            if (!ESTADO.perfilAplicado) ESTADO.perfilAplicado = firmaPerfilMascara();
             return true;
         }
 
@@ -3820,6 +3921,11 @@ import * as FONDO from './fondoStore.js';
             ESTADO.mascaraAlto = ah;
             ESTADO.caja = { ox: 0, oy: 0, dw: aw, dh: ah };
             ESTADO.mascaraFinal = true;
+            // La mascara recien compuesta ES la base del perfil ACTUAL: no hay
+            // delta pintado todavia. Guardar la firma evita reprocesar de mas
+            // y deja `reprocesarPerfilMascara` con una base correcta.
+            ESTADO.alfaIA = new Float32Array(alfa);
+            ESTADO.perfilAplicado = firmaPerfilMascara();
         } catch (e) {
             ESTADO.ultimoError = e;
             return false;
@@ -3870,7 +3976,10 @@ import * as FONDO from './fondoStore.js';
             fuenteOriginal: ESTADO.fuenteOriginal || null,
             baseCruda: ESTADO.baseCruda,
             baseAncho: ESTADO.baseAncho,
-            baseAlto: ESTADO.baseAlto
+            baseAlto: ESTADO.baseAlto,
+            cajaBase: ESTADO.cajaBase,
+            perfilAplicado: ESTADO.perfilAplicado,
+            params: paramsRecorte()
         };
     }
 
@@ -3896,9 +4005,25 @@ import * as FONDO from './fondoStore.js';
         }
     }
 
+    function aplicarParamsRecorte(params) {
+        if (!params) return;
+        const numericos = [
+            ['borde', 'BORDE'], ['suavizado', 'SUAVIZADO'], ['defringe', 'DEFRINGE'],
+            ['filo', 'FILO'], ['afinado', 'AFINADO'], ['refinarRadio', 'REFINAR_RADIO'],
+            ['contraste', 'BORDE_CONTRASTE']
+        ];
+        for (const [clave, destino] of numericos) {
+            if (Number.isFinite(Number(params[clave]))) CFG[destino] = Number(params[clave]);
+        }
+        for (const [clave, destino] of [['geo', 'GEO'], ['solidificar', 'SOLIDIFICAR'], ['refinar', 'REFINAR_BORDE']]) {
+            if (params[clave] != null) CFG[destino] = !!params[clave];
+        }
+    }
+
     function sesionCargar(clave, item) {
         const paquete = SESIONES.get(clave);
         if (!paquete) return false;
+        aplicarParamsRecorte(paquete.params);
         // Las referencias SIEMPRE vienen del item vivo que pide la sesion:
         // las guardadas pueden quedar desconectadas tras saveHistory (ver
         // `resolverItemVivo`).
@@ -3918,6 +4043,8 @@ import * as FONDO from './fondoStore.js';
         ESTADO.baseCruda = paquete.baseCruda || null;
         ESTADO.baseAncho = paquete.baseAncho || 0;
         ESTADO.baseAlto = paquete.baseAlto || 0;
+        ESTADO.cajaBase = paquete.cajaBase || (paquete.params && paquete.params.cajaBase) || null;
+        ESTADO.perfilAplicado = paquete.perfilAplicado || '';
         ESTADO.claveSesion = clave;
         // De la foto ANTERIOR nada puede quedar en caches del retoque:
         RETOQUE.colorGrid = null;
@@ -4124,7 +4251,8 @@ import * as FONDO from './fondoStore.js';
             solidificar: CFG.SOLIDIFICAR ? 1 : 0,
             refinar: CFG.REFINAR_BORDE ? 1 : 0,
             refinarRadio: CFG.REFINAR_RADIO,
-            contraste: CFG.BORDE_CONTRASTE
+            contraste: CFG.BORDE_CONTRASTE,
+            cajaBase: ESTADO.cajaBase ? { ...ESTADO.cajaBase } : null
         };
     }
 
@@ -4277,8 +4405,28 @@ import * as FONDO from './fondoStore.js';
             urlOriginal = el.src || null;
         }
 
+        aplicarParamsRecorte(paquete.params);
         let base = null;
         if (paquete.basePng) base = await mascaraCrudaDesdePng(paquete.basePng);
+        const params = paquete.params || {};
+        const cajaBase = params.cajaBase
+            || (base && base.ancho === aw && base.alto === ah
+                ? { ox: 0, oy: 0, dw: aw, dh: ah }
+                : null);
+        // `alfaIA` tiene que ser la BASE del perfil, no el recorte ya pintado:
+        // `reprocesarPerfilMascara` calcula el delta del pincel contra esta.
+        let alfaIA = new Float32Array(alfa);
+        let perfilAplicado = '';
+        if (base && cajaBase && !sinOriginal) {
+            try {
+                const crudo = new Float32Array(base.crudo.length);
+                for (let i = 0; i < crudo.length; i++) crudo[i] = base.crudo[i] / 255;
+                const baseLienzo = componerRecorte(
+                    crudo, base.ancho, base.alto, lienzoOriginal, aw, ah, cajaBase, false);
+                alfaIA = alfaDesdeLienzo(baseLienzo, aw, ah);
+                perfilAplicado = firmaPerfilMascara();
+            } catch (e) { ESTADO.ultimoError = e; }
+        }
 
         ESTADO.imagenProcesada = raster;
         ESTADO.imagenOriginal = raster;
@@ -4288,10 +4436,12 @@ import * as FONDO from './fondoStore.js';
         ESTADO.mascaraAlto = ah;
         ESTADO.mascaraFinal = true;
         ESTADO.caja = { ox: 0, oy: 0, dw: aw, dh: ah };
+        ESTADO.cajaBase = cajaBase;
         ESTADO.lienzoTrabajo = { aw, ah };
         ESTADO.lienzoOriginal = lienzoOriginal;
         ESTADO.urlOriginal = urlOriginal;
-        ESTADO.alfaIA = new Float32Array(alfa);
+        ESTADO.alfaIA = alfaIA;
+        ESTADO.perfilAplicado = perfilAplicado;
         ESTADO.baseCruda = base ? base.crudo : null;
         ESTADO.baseAncho = base ? base.ancho : 0;
         ESTADO.baseAlto = base ? base.alto : 0;
@@ -5199,6 +5349,56 @@ import * as FONDO from './fondoStore.js';
                 (p.y0 + y) * w + p.x0);
         }
         HISTORIAL.indice -= 1;
+    }
+
+    /**
+     * Re-basa TODO el historial del retoque cuando cambia el perfil.
+     *
+     * Si Borde/Suavizar se mueve con la ventana abierta o despues de cerrarla,
+     * la base de la mascara cambia. Los pasos guardados son DELTAS de pincel:
+     * se conservan, pero hay que volver a expresarlos sobre la base nueva. Sin
+     * esto, Deshacer devolveria el contorno con el perfil viejo y el siguiente
+     * trazo se anotaria contra una base que ya no existe.
+     */
+    function historialRebasarPerfil(nuevaBase, baseAnterior) {
+        const n = nuevaBase ? nuevaBase.length : 0;
+        if (!n || !baseAnterior || baseAnterior.length !== n
+            || !HISTORIAL.base || HISTORIAL.base.length !== n
+            || !HISTORIAL.ultimo || HISTORIAL.ultimo.length !== n) {
+            historialReiniciar();
+            return;
+        }
+        const valor = (v, j) => {
+            const x = nuevaBase[j] + (v - baseAnterior[j]);
+            return x < 0 ? 0 : x > 1 ? 1 : x;
+        };
+        const mapearCompleto = (origen) => {
+            const salida = new Float32Array(n);
+            for (let i = 0; i < n; i++) salida[i] = valor(origen[i], i);
+            return salida;
+        };
+        HISTORIAL.base = mapearCompleto(HISTORIAL.base);
+        HISTORIAL.ultimo = mapearCompleto(HISTORIAL.ultimo);
+        const ancho = ESTADO.mascaraAncho;
+        HISTORIAL.pasos = HISTORIAL.pasos.map((paso) => {
+            const mapearRegion = (origen) => {
+                const salida = new Float32Array(origen.length);
+                for (let y = 0; y < paso.h; y++) {
+                    const destino = y * paso.w;
+                    const global = (paso.y0 + y) * ancho + paso.x0;
+                    for (let x = 0; x < paso.w; x++) {
+                        salida[destino + x] = valor(origen[destino + x], global + x);
+                    }
+                }
+                return salida;
+            };
+            return {
+                ...paso,
+                antes: mapearRegion(paso.antes),
+                despues: mapearRegion(paso.despues)
+            };
+        });
+        actualizarBotonesRetoque();
     }
 
     /**
