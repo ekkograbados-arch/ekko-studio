@@ -1600,6 +1600,14 @@ function extractSubtractiveItems(topList) {
     return result;
 }
 
+/* P2.6: "letra" para el guard de pares CSG. Una hoja de texto convertido
+   lleva role "letter" (stampDesignItem de weldTextRun) o source "text-vector"
+   (los clones/derivados heredan la fuente aunque el role se haya perdido). */
+function esLetraCsg(item) {
+    const d = item?.data || {};
+    return d.role === 'letter' || d.source === 'text-vector';
+}
+
 function csgSolidWithoutBase(item) {
     try {
         const d = item?.data || {};
@@ -1739,6 +1747,20 @@ export function recalculateDynamicSubtractions(targetLayer = null, virtualHoleEn
                 holeData.ownerContainmentKey &&
                 holeData.ownerContainmentKey === solid.data?.containmentKey
             );
+            /* P2.6 (logica LightBurn, pedido del dueno): un hueco pertenece a
+               los loops internos de SU forma padre. Cuando hueco y solido son
+               AMBAS letras (role letter / source text-vector) y NO hay
+               pertenencia, el hueco de una letra NO debe cortar a la letra
+               hermana: era el corte cruzado O->H medido en diag-r25m (zAllowed
+               dejaba pasar el par por orden Z global). La excepcion
+               containmentOwnerMatch conserva el par legitimo de un lote
+               descompuesto (contador vs su propia letra). */
+            const ambosSonLetras = esLetraCsg(holeItem) && esLetraCsg(solid);
+            if (ambosSonLetras && !containmentOwnerMatch) {
+                pair.reasons.push('letter-vs-letter');
+                if (tracePass) tracePass.candidatePairs.push(pair);
+                continue;
+            }
             const zAllowed = isAboveInRenderOrder(holeItem, solid) || containmentOwnerMatch;
             const holeStackingUnit = getStackingUnit(holeItem);
             const solidStackingUnit = getStackingUnit(solid);
