@@ -253,9 +253,9 @@ export function initProControls() {
             </div>
             <div class="pro-group">
                 <span class="pro-label">Centrado Mockup</span>
-                <button class="pro-btn" id="proBtnCenterH" title="Centrar horizontalmente en producto"><i class="fas fa-arrows-alt-h"></i> H-Center</button>
-                <button class="pro-btn" id="proBtnCenterV" title="Centrar verticalmente en producto"><i class="fas fa-arrows-alt-v"></i> V-Center</button>
-                <button class="pro-btn" id="proBtnCenterBoth" title="Centrar total en producto"><i class="fas fa-compress-arrows-alt"></i> Total</button>
+                <button class="pro-btn" id="proBtnCenterH" title="Centrar horizontalmente en producto"><i class="fas fa-arrows-alt-h"></i> Centrar H</button>
+                <button class="pro-btn" id="proBtnCenterV" title="Centrar verticalmente en producto"><i class="fas fa-arrows-alt-v"></i> Centrar V</button>
+                <button class="pro-btn" id="proBtnCenterBoth" title="Centrar total en producto"><i class="fas fa-compress-arrows-alt"></i> Centrar total</button>
             </div>
             <div class="pro-group">
                 <span class="pro-label">Distribución</span>
