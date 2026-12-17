@@ -923,6 +923,67 @@ export function initContextualMenu() {
         if (window.selectedItem) scaleImage(window.selectedItem, 1.1);
     });
 
+    /* --- IGUALAR TAMAÑO (R27) — el "Copiar Formato" de Word, pero con las
+       dimensiones. Se ARMA con un objeto elegido (copia Ancho/Alto); el
+       siguiente toque en el lienzo aplica esas medidas al objeto destino.
+       Esc o un segundo clic en el botón cancelan.
+
+       El gancho es un `mousedown` en CAPTURA sobre el lienzo: corre ANTES
+       que la selección, y la aplicación se difiere a un requestAnimationFrame
+       (cuando window.selectedItem ya apunta al objeto nuevo). Así no hay que
+       tocar selection.js, cuyo commitSelectionContext interno se llama por el
+       binding local y no por window. --- */
+    let igualar = null;
+    const quitarGanchoIgualar = () => {
+        const lienzo = document.getElementById("canvasContainer");
+        if (lienzo && igualar && igualar.gancho) lienzo.removeEventListener("mousedown", igualar.gancho, true);
+    };
+    const pintarIgualar = (armado) => {
+        const b = document.getElementById("btnCtxEqualize");
+        if (!b) return;
+        b.classList.toggle("ekko-armado", !!armado);
+        b.setAttribute("aria-pressed", armado ? "true" : "false");
+        b.title = armado
+            ? "Dimensiones copiadas: tocá el objeto destino para igualarlo (Esc para cancelar)"
+            : "Igualar tamaño: copia las dimensiones del objeto seleccionado y las aplica al siguiente objeto que elijas (igual que Copiar Formato de Word)";
+    };
+    const desarmarIgualar = () => {
+        quitarGanchoIgualar();
+        igualar = null;
+        pintarIgualar(false);
+    };
+    const aplicarIgualar = () => {
+        if (!igualar) return;
+        const destino = window.selectedItem;
+        /* Mismo objeto otra vez: sigue armado, esperando al verdadero destino. */
+        if (!destino || destino === igualar.origen) return;
+        try {
+            const b = destino.bounds;
+            if (!b || !igualar.w || !igualar.h || !b.width || !b.height) { desarmarIgualar(); return; }
+            /* Centro EXPLÍCITO: escala sobre su propio centro, así cambia de
+               tamaño sin moverse de donde está. */
+            destino.scale(igualar.w / b.width, igualar.h / b.height, b.center);
+            window.saveHistory?.();
+            window.paper?.view?.update?.();
+            window.updateSelectionBox?.(destino);
+            window.updateSelectionInfo?.();
+        } catch (_) { /* nunca debe romper la selección */ }
+        desarmarIgualar();
+    };
+    setClick('btnCtxEqualize', () => {
+        const origen = window.selectedItem;
+        if (!origen) return;
+        if (igualar) { desarmarIgualar(); return; }   // segundo clic = cancelar
+        const b = origen.bounds;
+        if (!b || !b.width || !b.height) return;
+        const gancho = () => requestAnimationFrame(aplicarIgualar);
+        igualar = { w: b.width, h: b.height, origen, gancho };
+        const lienzo = document.getElementById("canvasContainer");
+        if (lienzo) lienzo.addEventListener("mousedown", gancho, true);
+        pintarIgualar(true);
+    });
+    window.addEventListener("keydown", e => { if (e.key === "Escape" && igualar) desarmarIgualar(); }, true);
+
     // UNIFICACIÓN CANÓNICA 10.3: Se descartan los clicks hacia IDs alternativos obsoletos en español.
     setClick('btnCtxGroup', () => {
         if (typeof window.groupSelectedItems === 'function') window.groupSelectedItems();
