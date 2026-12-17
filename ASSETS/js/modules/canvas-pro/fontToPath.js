@@ -246,20 +246,12 @@ export async function textToCompoundPath(textItem) {
 
     const usable = contours.filter(path => path.segments.length > 1);
     if (!usable.length) return null;
-    const compound = new paper.CompoundPath({ insert: false, children: usable });
-    compound.fillRule = "evenodd";
-    compound.fillColor = textItem.fillColor ? textItem.fillColor.clone() :
-        new paper.Color("black");
-    // The contour coordinates are in one explicit parent-local space. The
-    // owner matrix is applied by the caller exactly once, never baked here.
-    compound.applyMatrix = false;
-    compound.matrix = new paper.Matrix();
-
     // Build semantic topology through the shared contour contract. The old
     // route used a private bounds/center heuristic and then assumed depth
     // parity; that made multi-glyph strings such as OO ambiguous.
     const { nodes } = buildContourRelations(usable, { fillRule: "evenodd" });
-    const contourMeta = nodes.map(node => {
+    const recordPorPath = new Map();
+    nodes.forEach(node => {
         const record = {
             ...node.contourRecord,
             contourIndex: node.index,
@@ -276,6 +268,37 @@ export async function textToCompoundPath(textItem) {
             contourRole: node.isHole ? "hole" : "outer",
             originalIsHole: node.isHole,
             fillRule: "evenodd", source: "text-vector" };
+        recordPorPath.set(node.path, record);
+    });
+    /* P2.7 (r25p): LOS HUECOS ORIGINALES VAN AL FINAL (ARRIBA).
+       Muchas fuentes listan el contador ANTES del contorno exterior. El
+       relleno evenodd no cambia con el orden, pero al descomponer o al
+       alternar Solidos<->Huecos ese orden invertido dejaba la masa solida
+       por ENCIMA de su calado y el cliente creia que el hueco habia
+       desaparecido. Se reordena de forma ESTABLE: solidos primero (mismo
+       orden relativo) y huecos despues (mismo orden relativo), y se
+       renumera contourIndex para que el registro data.contours siga
+       apuntando a la posicion real dentro del CompoundPath. */
+    const solidosOrden = [];
+    const huecosOrden = [];
+    usable.forEach(path => {
+        const record = recordPorPath.get(path);
+        if (record?.originalIsHole === true) huecosOrden.push(path);
+        else solidosOrden.push(path);
+    });
+    const contornosOrdenados = [...solidosOrden, ...huecosOrden];
+    const compound = new paper.CompoundPath({ insert: false, children: contornosOrdenados });
+    compound.fillRule = "evenodd";
+    compound.fillColor = textItem.fillColor ? textItem.fillColor.clone() :
+        new paper.Color("black");
+    // The contour coordinates are in one explicit parent-local space. The
+    // owner matrix is applied by the caller exactly once, never baked here.
+    compound.applyMatrix = false;
+    compound.matrix = new paper.Matrix();
+
+    const contourMeta = contornosOrdenados.map((path, index) => {
+        const record = { ...(recordPorPath.get(path) || {}), contourIndex: index };
+        path.data = { ...(path.data || {}), contourIndex: index };
         return record;
     });
     compound.data = { ...(compound.data || {}), source: "text-vector", fillRule: "evenodd",
