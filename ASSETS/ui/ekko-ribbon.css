@@ -222,6 +222,14 @@
     white-space: nowrap;
     box-sizing: border-box;
     flex: none;
+    /* Reclamo del dueño (30/11): el body del hogar es columna con wrap y
+       align-items:stretch. Un botón icono-solo que comparte línea con la
+       grilla ancha de Tamaño se estiraba al ancho de la línea (medido:
+       btnCtxScaleDown = 255px vs btnCtxScaleUp = 28px). Igual que la
+       grilla (.size-control-group.ekko-locked), el botón se centra y
+       conserva su ancho de contenido. */
+    align-self: center;
+    width: auto;
 }
 
 .ekko-ribbon-group-body > button:hover {
