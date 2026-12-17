@@ -107,6 +107,7 @@ function updatePopup(value, event) {
   const pos = pointerPosition(event);
   if (pos) { p.style.left = `${Math.round(pos.x + 14)}px`; p.style.top = `${Math.round(pos.y + 14)}px`; }
   ["ctxRotation"].forEach(id => { const input = document.getElementById(id); if (input) input.value = shown; });
+  syncRotationSlider(shown, false);
 }
 function hidePopup() { const p = popup(); if (p) { p.classList.remove("is-visible", "is-snap", "is-non-snap"); p.textContent = ""; } }
 function owner(entry) { return resolvePublicTransformOwner(entry); }
@@ -116,6 +117,28 @@ function syncFontSizeInputs(value) {
   /* Las DOS superficies. Antes solo ctxFontSize, y por eso el campo de la barra
      superior no se actualizaba nunca al seleccionar otro texto. */
   FONT_SIZE_IDS.forEach(id => { const input = document.getElementById(id); if (input) input.value = shown; });
+}
+/* R27: la BARRA del hogar TAMAÑO es el espejo del campo numérico. Se
+   mantiene en las mismas tres sincronizaciones que ctxRotation para que
+   nunca quede mostrando un ángulo viejo. normalize() va 0..360 y la barra
+   vive en -180..180, así que se convierte (315° -> -45°). */
+function syncRotationSlider(value, disabled) {
+  const caja = document.getElementById("ctxRotationSlider");
+  if (!caja) return;
+  const rango = caja.querySelector('input[type="range"]');
+  const readout = document.getElementById("ctxRotationVal");
+  const texto = String(value ?? "").trim();
+  /* "Mixto" (selección con ángulos distintos) y vacío no son números: la
+     barra se queda sin posición y lo dice en el lector. */
+  const esNumero = /^-?\d+(\.\d+)?$/.test(texto);
+  const grados = esNumero ? Math.round(normalize(Number(texto))) : null;
+  const paraBarra = grados === null ? null : (grados > 180 ? grados - 360 : grados);
+  if (rango) {
+    rango.disabled = !!disabled || paraBarra === null;
+    if (paraBarra !== null) rango.value = String(paraBarra);
+  }
+  if (readout) readout.textContent = paraBarra === null ? (texto ? "Mixto" : "—") : paraBarra + "°";
+  caja.classList.toggle("ekko-locked", !!disabled);
 }
 export const rotationController = {
   startPointer(event, ctx = {}) {
@@ -162,6 +185,7 @@ export const rotationController = {
     const owners = selected().map(owner).filter(Boolean);
     if (!owners.length) {
       ["ctxRotation"].forEach(id => { const input = document.getElementById(id); if (input) { input.value = ""; input.disabled = true; } });
+      syncRotationSlider("", true);
       FONT_SIZE_IDS.forEach(id => { const input = document.getElementById(id); if (input) input.value = ""; });
       document.getElementById("topBar")?.setAttribute("data-ekko-texto", "no");
       window.updateSelectionInfo?.();
@@ -175,6 +199,7 @@ export const rotationController = {
       const input = document.getElementById(id);
       if (input) { input.value = shown; input.disabled = false; }
     });
+    syncRotationSlider(shown, false);
     /* Cualquier representacion de texto cuenta, no solo PointText. Con texto
        curvado o espaciado el find anterior no encontraba nada, asi que el campo
        de tamano quedaba con el valor viejo y el atributo de la barra superior
@@ -253,9 +278,58 @@ export const rotationController = {
 };
 function bind() {
   ["ctxRotation"].forEach(id => { const input = document.getElementById(id); if (input && !input.dataset.rotationOwner) { input.dataset.rotationOwner = "1"; input.addEventListener("change", () => rotationController.applyManual(input.value)); } });
+  /* R27: BARRA de rotación del hogar TAMAÑO. El lector avanza en vivo con
+     `input`; el ángulo se aplica al SOLTAR (`change`) —igual que el campo
+     numérico— para no crear un paso de historial por cada píxel del
+     arrastre. La rueda del mouse sobre la barra dispara change por paso. */
+  const barraRot = document.getElementById("ctxRotationSlider");
+  if (barraRot && !barraRot.dataset.rotationSliderOwner) {
+    barraRot.dataset.rotationSliderOwner = "1";
+    const rango = barraRot.querySelector('input[type="range"]');
+    if (rango) {
+      const pintar = () => {
+        const readout = document.getElementById("ctxRotationVal");
+        const campo = document.getElementById("ctxRotation");
+        if (readout) readout.textContent = rango.value + "°";
+        if (campo) campo.value = rango.value;
+      };
+      rango.addEventListener("input", pintar);
+      rango.addEventListener("change", () => { pintar(); rotationController.applyManual(rango.value); });
+    }
+  }
   /* objFontSize entra en la lista. No tenia listener en NINGUN punto del
      repositorio: el campo "Tamano" de la barra superior era un input muerto. */
   FONT_SIZE_IDS.forEach(id => { const input = document.getElementById(id); if (input && !input.dataset.fontSizeOwner) { input.dataset.fontSizeOwner = "1"; input.addEventListener("change", () => rotationController.applyFontSize(input.value)); } });
+  /* R27 · ESPEJO DE LA BARRA SOBRE EL CAMPO. La BARRA tiene que apagarse y
+     vaciarse en los MISMOS casos que el campo numérico. El que manda es
+     `updateSelectionInfo` (editor.js): es el que vacía y apaga ctxRotation en
+     cada cambio de selección —INCLUIDA LA VACÍA—. En cambio `syncSelection`
+     solo corre cuando se dibuja caja de selección, así que con la selección
+     vacía la barra quedaba VIVA mostrando un ángulo viejo (medido con
+     r27-rot-diag.mjs: campo disabled=true pero rango disabled=false y
+     lector="90°"). Se encadena la función original (no se reemplaza su
+     lógica) y después se refleja el estado del campo en la barra. */
+  const espejarBarraDesdeCampo = () => {
+    const campo = document.getElementById("ctxRotation");
+    if (!campo) return;
+    syncRotationSlider(campo.value, campo.disabled);
+  };
+  const encadenarUpdateSelectionInfo = () => {
+    const base = window.updateSelectionInfo;
+    if (typeof base !== "function" || base.__ekkoEspejoBarra) return;
+    const envuelta = function (...args) {
+      const r = base.apply(this, args);
+      try { espejarBarraDesdeCampo(); } catch (_) { /* nunca debe romper la selección */ }
+      return r;
+    };
+    envuelta.__ekkoEspejoBarra = true;
+    window.updateSelectionInfo = envuelta;
+  };
+  encadenarUpdateSelectionInfo();
+  /* Si bind() corrió en la evaluación del módulo, updateSelectionInfo
+     todavía no existe (editor.js lo asigna al final de su cuerpo): se
+     reintenta en `load`, que siempre cae después de todos los módulos. */
+  window.addEventListener("load", encadenarUpdateSelectionInfo, { once: true });
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind, { once: true }); else bind();
 window.EKKO_ROTATION_CONTROLLER = rotationController;
