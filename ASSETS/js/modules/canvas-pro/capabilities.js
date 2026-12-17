@@ -771,7 +771,13 @@ export const TABS = Object.freeze({
      Voltear entra porque con varios objetos apretados el espejo sirve igual
      que con uno. removeBg/editCutout/outline por el motivo de siempre: con
      dos imagenes la cinta cae aca y los botones tenian que estar. */
-  multiple: { id: "multiple", label: "Varios",  tools: ["group", "distribute", "align", "ungroup", "measurements", "removeBg", "editCutout", "outline", "flip", "size", "centrar", "solidHole", "boolean", "textToVector"] }
+  multiple: { id: "multiple", label: "Varios",  tools: ["group", "distribute", "align", "ungroup", "measurements", "removeBg", "editCutout", "outline", "flip", "size", "centrar", "solidHole", "boolean", "textToVector", "fusion"] }
+  /* R25: "fusion" faltaba aca y era LA QUEJA DEL DUEÑO ("fusiones no
+     responden"): la UNICA seleccion donde fusion.active===true es imagen+
+     vector, y esa mezcla SIEMPRE cae en detectTab() -> "multiple". Sin
+     "fusion" en esta lista el hogar Fusión quedaba is-empty en la cinta
+     aunque la barra contextual lo mostrara (medido r25u: vis:false con
+     imagen+silueta). Qoder lo agrega igual; se adopta. */
   /* R23: "boolean" faltaba aunque el comentario de arriba (y
      HOGARES_POR_TAB.multiple en ribbonLayout) ya declaraban Booleanas en
      Varios: el hogar se habilitaba y sus 4 botones quedaban OCULTOS (en la
