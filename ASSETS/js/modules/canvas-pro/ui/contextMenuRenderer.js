@@ -526,6 +526,26 @@ function posicionarMenuJuntoABarra(menu, barRect) {
     menu.style.top = y + "px";
 }
 
+/* El menu se construye y mide ANTES de que terminen de asentarse las fuentes
+   y los subgrupos de la barra flotante; su altura real llega unos frames
+   despues. Medido en runtime: el menu crecia ~30px y quedaba SOLAPADO con la
+   barra (gap -24px). Se re-ancla con la altura y la posicion VIVAS de la
+   barra: mismo lugar, ya sin pisarla. */
+function reubicarMenuJuntoABarra(menu) {
+    if (!menu || menuEl !== menu) return;
+    const bar = document.getElementById("contextual-toolbar");
+    if (!bar) return;
+    const barRect = bar.getBoundingClientRect();
+    if (!barRect.width || !barRect.height) return;
+    posicionarMenuJuntoABarra(menu, barRect);
+}
+
+function reanclarMenuDiferido(menu) {
+    requestAnimationFrame(() => reubicarMenuJuntoABarra(menu));
+    setTimeout(() => reubicarMenuJuntoABarra(menu), 140);
+    setTimeout(() => reubicarMenuJuntoABarra(menu), 420);
+}
+
 export function abrirExistenteEn(menu, clientX, clientY, options = {}) {
     if (!menu) return false;
     if (menuEl === menu) {
@@ -554,6 +574,7 @@ export function abrirExistenteEn(menu, clientX, clientY, options = {}) {
     if (options.conservarBarra) {
         const barRect = document.getElementById("contextual-toolbar")?.getBoundingClientRect();
         posicionarMenuJuntoABarra(menu, barRect);
+        reanclarMenuDiferido(menu);
     } else {
         posicionarMenu(menu, clientX, clientY);
     }
@@ -579,7 +600,10 @@ export function abrirEn(clientX, clientY) {
     }
     const menu = construirMenu(contexto, snap);
     document.body.appendChild(menu);
-    if (barRect) posicionarMenuJuntoABarra(menu, barRect);
+    if (barRect) {
+        posicionarMenuJuntoABarra(menu, barRect);
+        reanclarMenuDiferido(menu);
+    }
     else posicionarMenu(menu, clientX, clientY);
 
     menuEl = menu;
