@@ -58,6 +58,11 @@ export const GROUPS = Object.freeze([
   { key: "portapapeles", label: "Portapapeles" },
   { key: "lienzo",       label: "Lienzo" },
   { key: "imagen",       label: "Imagen" },
+  /* R25: hogar DINÁMICO (Qoder adoptado). No lo construye el manifiesto con
+     botones: recorteParams.js cuelga adentro la tira Borde/Suavizar/Halo y
+     avisa con data-ekkoVisible. Sin recorte de Quitar Fondo el hogar entero
+     se va (cero huecos muertos). */
+  { key: "recorte",      label: "Recorte",            dinamico: true },
   { key: "trazar",       label: "Conversión",         tituloPorTab: { image: "Trazar" } },
   { key: "vector",       label: "Vector" },
   { key: "fusion",       label: "Fusión" },
@@ -146,6 +151,14 @@ export const BUTTONS = Object.freeze([
     tool: "size", legacy: ["size"], family: FAMILY.H, group: "tamano",
     rule: snap => !!snap.hasSelection,
     reason: "Seleccioná un objeto para editar su tamaño"
+  },
+  {
+    /* R27 (dueño): IGUALAR TAMAÑO — el "Copiar Formato" de Word aplicado a
+       las dimensiones. Se arma con un objeto elegido (copia Ancho/Alto) y la
+       siguiente selección recibe esas medidas. Misma puerta que `size`. */
+    tool: null, legacy: ["equalize"], family: FAMILY.H, group: "tamano",
+    rule: snap => !!snap.hasSelection,
+    reason: "Seleccioná un objeto para copiar sus dimensiones"
   },
   {
     /* EXPORTAR SELECCIÓN (R18): vivía SOLO en la barra emergente; el dueño
