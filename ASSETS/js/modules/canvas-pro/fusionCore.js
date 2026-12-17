@@ -451,9 +451,15 @@ export function canConvertToCalado(item) {
   // relies on isFusionReceptor by itself.
   const isClientVector = d.userImported === true &&
     ["client-svg", "text-vector", "traced", "calado"].includes(d.source);
+  /* P2.5/r25m: SE QUITA la clausula `hasInternalHoles !== false`.
+     Los glifos miden userImported hasta que heredarDatosDeImportacion copia
+     la identidad del grupo (corrido DENTRO de invertSelectionRoles); despues
+     O/A pasan por hasInternalHoles:true, pero la H (sin contador de contornos)
+     tenia hasInternalHoles:false y era RECHAZADA -> la H quedaba solida
+     mientras O/A se volvian hueco = corte cruzado. El rol ya esta cubierto
+     por originalIsHole/contourRole arriba; hasInternalHoles no decide. */
   return d.isSolidShape === true ||
-    (isClientVector && d.originalIsHole !== true && d.contourRole !== "hole" &&
-      d.hasInternalHoles !== false);
+    (isClientVector && d.originalIsHole !== true && d.contourRole !== "hole");
 }
 
 // La API pública de fusión se expone desde smartFusion.js; no se instala un
