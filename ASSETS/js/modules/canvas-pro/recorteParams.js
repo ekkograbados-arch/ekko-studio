@@ -81,7 +81,7 @@ function estilos() {
            molde de cinta que ya usa el grupo Imagen. Asi el grupo cuesta ~230px
            y no ~460px: medido, la cinta desborda y un bloque ancho empuja las
            herramientas que SI importan fuera de la ventana. */
-        #ekkoCascadeTools .ekko-ribbon-group[data-group="${GRUPO_CINTA}"] .ekko-ribbon-group-body {
+        #topBar .ekko-ribbon-group[data-group="${GRUPO_CINTA}"] .ekko-ribbon-group-body {
             gap: 2px 8px;
         }
         .ekko-recorte-param {
@@ -279,52 +279,20 @@ function crearTira(conAccion) {
 }
 
 /* ------------------------------------------------------------------ */
-/* NIVEL 2: un grupo MAS de la cinta, escrito a mano con el mismo molde */
-/* del motor (cuerpo + etiqueta debajo, plegable) porque ribbonLayout   */
-/* solo construye los grupos del manifiesto. Se copia .ekko-ribbon-group */
-/* para heredar ekko-ribbon.css y el skin de la cascada.                */
+/* NIVEL 2: los controles viven en el hogar declarado por el manifiesto. */
+/* (R25: antes este modulo CONSTRUIA su propio grupo dentro de           */
+/* #ekkoCascadeTools — la cascada que quedó apagada por defecto en la     */
+/* Ronda 15—, así que el hogar Recorte nunca existía. Ahora el grupo lo   */
+/* arma ribbonLayout desde toolbarManifest.GROUPS y acá solo se llena.)   */
 /* ------------------------------------------------------------------ */
 function grupoRecorte() {
-    const fila = document.getElementById("ekkoCascadeTools");
-    if (!fila) return null;
-    let g = fila.querySelector(`.ekko-ribbon-group[data-group="${GRUPO_CINTA}"]`);
-    if (g) return g;
-
-    g = document.createElement("div");
-    g.className = "ekko-ribbon-group is-empty";
-    g.dataset.group = GRUPO_CINTA;
-
-    const cuerpo = document.createElement("div");
-    cuerpo.className = "ekko-ribbon-group-body";
-    cuerpo.appendChild(crearTira(true));
-
-    const head = document.createElement("div");
-    head.className = "ekko-ribbon-group-head";
-    head.setAttribute("role", "button");
-    head.setAttribute("tabindex", "0");
-    head.setAttribute("aria-expanded", "true");
-    head.title = `Plegar / desplegar el grupo ${ETIQUETA_GRUPO}`;
-    const title = document.createElement("span");
-    title.className = "ekko-ribbon-group-title";
-    title.textContent = ETIQUETA_GRUPO;
-    head.appendChild(title);
-    const plegar = () => {
-        const plegado = g.classList.toggle("is-collapsed");
-        head.setAttribute("aria-expanded", plegado ? "false" : "true");
-    };
-    head.addEventListener("click", plegar);
-    head.addEventListener("keydown", ev => {
-        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); plegar(); }
-    });
-
-    g.appendChild(cuerpo);
-    g.appendChild(head);
-
-    // Pegado despues del grupo "Imagen" (removeBg/editCutout): se lee
-    // herramienta -> sus valores, en el orden en que ya estan en la cinta.
-    const imagen = fila.querySelector('.ekko-ribbon-group[data-group="fondo"]');
-    if (imagen && imagen.nextSibling) fila.insertBefore(g, imagen.nextSibling);
-    else fila.appendChild(g);
+    const body = document.querySelector('#topBar .ekko-ribbon-body');
+    if (!body) return null;
+    let g = body.querySelector(`.ekko-ribbon-group[data-group="${GRUPO_CINTA}"]`);
+    if (!g) return null;
+    let cuerpo = g.querySelector(".ekko-ribbon-group-body");
+    if (!cuerpo) return null;
+    if (!cuerpo.querySelector("[data-ekko-recorte]")) cuerpo.appendChild(crearTira(true));
     return g;
 }
 
@@ -360,11 +328,10 @@ function tiraBarra() {
 function refrescar() {
     const visible = hayRecorte() && SPECS.length > 0;
     const g = grupoRecorte();
-    if (g) {
-        // is-empty es la clase que ya usa el motor para borrar un grupo sin
-        // nada visible (ekko-ribbon.css:139) — no se inventa otro mecanismo.
-        g.classList.toggle("is-empty", !visible);
-    }
+    /* R25: el hogar es dinámico (toolbarManifest: dinamico). Su visibilidad
+       la decide ESTE modulo con data-ekkoVisible; ribbonLayout la lee. */
+    if (g) g.dataset.ekkoVisible = visible ? "true" : "false";
+    window.EKKO_RIBBON_LAYOUT?.sync?.();
     const tira = tiraBarra();
     if (tira) tira.style.display = visible ? "inline-flex" : "none";
     if (visible) sincronizarTodos();
@@ -391,7 +358,7 @@ function tick() {
     // Con el grupo todavia sin montar la firma vieja no vale: la cinta se arma
     // despues que este modulo y hay que colgarlo igual.
     const montado = !!document.querySelector(
-        `#ekkoCascadeTools .ekko-ribbon-group[data-group="${GRUPO_CINTA}"]`);
+        `#topBar .ekko-ribbon-group[data-group="${GRUPO_CINTA}"]`);
     if (montado && firma === ultimo) return;
     ultimo = firma;
     refrescar();
@@ -440,10 +407,9 @@ export function initRecorteEnCinta() {
     console.log("%c[EKKO RECORTE] Borde / Suavizar / Halo en el nivel 2 y en la barra emergente.", "color:#0891b2;font-weight:bold;");
 }
 
-/* El nodo de la cinta no existe cuando arrancan los modulos: lo monta
-   cascadeToolbar.js DESPUES, por import dinamico desde
-   panelCoordinator.js:690. Se espera su aparicion una sola vez, con la misma
-   red que usa vigilarNivel2() con #ekkoParamSurface. */
+/* El nodo de la cinta puede aparecer despues que este modulo (ribbonLayout
+   arma los grupos en DOMContentLoaded). Se espera una sola vez; a partir de
+   ahi la seleccion y el motor impulsan los refrescos. */
 function montarCuandoExista() {
     if (grupoRecorte()) { refrescar(); return; }
     const obs = new MutationObserver(() => {
@@ -452,9 +418,6 @@ function montarCuandoExista() {
         refrescar();
     });
     obs.observe(document.body, { childList: true, subtree: true });
-    // Y se vigila la cinta ya montada: si el motor reordena los grupos, la
-    // tira tiene que volver a quedarse pegada despues de "Imagen".
-    vigilar(document.getElementById("ekkoCascadeTools"), { childList: true, subtree: true });
 }
 
 function vigilar(nodo, opts) {
