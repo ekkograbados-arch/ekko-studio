@@ -53,9 +53,11 @@ const FORCE_GROUP = Object.freeze({});
 const CAMPOS_DUPLICADOS = ["objFontSize", "objCurveRadius", "objBendAngleVal", "objTextSpacingSlider", "objTextSpacing"];
 
 /* Orden de nodos dentro de cada hogar. Se re-aplica en cada sync, así que
-   el orden queda estable aunque la adopción corra muchas veces. */
+   el orden queda estable aunque la adopción corra muchas veces.
+   R27: `tamano` NO figura — todos sus controles quedan anidados dentro de
+   .size-control-group (la grilla de 3 columnas), así que el hogar no tiene
+   hijos sueltos que reordenar y este bucle no debe tocarlo. */
 const ORDEN_HOGARES = {
-  tamano:       [".size-control-group", '[data-fusion-btn="size"]:not(.size-control-group)'],
   portapapeles: ['[data-fusion-btn="delete"]', '[data-fusion-btn="duplicate"]',
                  '[data-fusion-btn="copy"]',   '[data-fusion-btn="paste"]',
                  '[data-fusion-btn="exportSel"]'],
@@ -66,9 +68,12 @@ const ORDEN_HOGARES = {
                  '[data-fusion-btn="flipH"]',   '[data-fusion-btn="flipV"]',
                  '[data-fusion-btn="bringForward"]', '[data-fusion-btn="sendBackward"]',
                  '[data-fusion-btn="toFront"]', '[data-fusion-btn="toBack"]'],
-  lienzo:       ['[data-fusion-btn="zoom"]', '[data-fusion-btn="rulers"]',
-                 '[data-fusion-btn="guides"]', '[data-fusion-btn="measurements"]',
-                 '[data-fusion-btn="zoomReset"]'],
+  /* R27: el orden ES la grilla (2 columnas). Se agrupan por afinidad para
+     que cada fila tenga sentido y la columna 1 no crezca de más:
+     zoom con su atajo 100%, reglas con guías, cotas sola. */
+  lienzo:       ['[data-fusion-btn="zoom"]', '[data-fusion-btn="zoomReset"]',
+                 '[data-fusion-btn="rulers"]', '[data-fusion-btn="guides"]',
+                 '[data-fusion-btn="measurements"]'],
   imagen:       ['[data-fusion-btn="removeBg"]', '[data-fusion-btn="editCutout"]'],
   trazar:       ['[data-fusion-btn="outline"]', '[data-fusion-btn="traceImage"]',
                  '[data-fusion-btn="textToVector"]', '[data-fusion-btn="ctxWeld"]'],
@@ -246,6 +251,17 @@ function ponerIcono(btn, iconoId) {
   btn.appendChild(svg);
 }
 
+/* Etiqueta visible para boton solo-icono (R25): el dueño pidio que las
+   cajas mudas no existan. Solo agrega si el boton NO tiene texto, para no
+   duplicar lo que el HTML ya trae. */
+function etiquetaVisible(btn, texto) {
+  if (!btn || !texto || btn.textContent.trim()) return;
+  const t = document.createElement("span");
+  t.className = "ekko-btn-txt";
+  t.textContent = texto;
+  btn.appendChild(t);
+}
+
 /* Cache-busting del sprite (R18): los <use> con href fijo heredan la copia
    del navegador; si el sprite se actualizó (candado, rotar…), el cliente
    seguía viendo el VIEJO y los íconos nuevos salían vacíos. La versión se
@@ -258,8 +274,13 @@ function adoptar() {
 
   NODOS_PANEL_TEXTO.forEach(id => aparcarNodoPanelTexto(document.getElementById(id)));
 
-  const mover = (node, key) => {
-    if (!node || !g(key)) return;
+  const mover = (node, key, contenedor) => {
+    if (!node) return;
+    /* `contenedor` permite anidar un nodo dentro de OTRO nodo ya adoptado
+       (R27: los botones de escala viven dentro de la grilla .size-control-group,
+       no como hijos sueltos del hogar). Sin contenedor, va al cuerpo del hogar. */
+    const destino = contenedor || (g(key) && g(key).body);
+    if (!destino) return;
     /* CHROME UNIFORME (queja: "hay hogares que tienen textos e iconos pero
        no botones"). Los botones adoptados llegan con la clase .toolbar-btn
        del panel de selección, que NO está en la lista de selectores del
@@ -270,7 +291,7 @@ function adoptar() {
        de vidrio que los botones nativos de la cinta. Los grupos y campos
        (div/span) no se tocan: solo BOTONES. */
     if (node.tagName === "BUTTON") node.classList.add("btn-action");
-    if (node.parentElement !== g(key).body) g(key).body.appendChild(node);
+    if (node.parentElement !== destino) destino.appendChild(node);
   };
 
   /* --- 1. CAJA DE SELECCIÓN -> hogar TAMAÑO ------------------------- */
@@ -322,6 +343,11 @@ function adoptar() {
     etiquetar(b, id === "btnCtxFlipH" ? "flipH" : "flipV");
     const swap = SWAP_ICONOS[id];
     if (swap) ponerIcono(b, swap.icono);
+    /* R25 (reclamo del dueño): SWAP_ICONOS ya declaraba "Voltear H/V" pero
+       ESTE camino solo cambiaba el icono y la etiqueta declarada se perdia:
+       el boton quedaba como caja muda de 28px. Se pinta el texto igual que
+       en adoptarEmergente (Al frente / Al fondo). */
+    if (swap) etiquetaVisible(b, swap.texto);
     if (b.parentElement && b.parentElement.closest("#contextual-toolbar")) mover(b, "organizar");
   });
   ["btnCtxDeleteNode", "btnCtxExitNodeEdit"].forEach(id => {
@@ -375,7 +401,7 @@ function adoptar() {
      que figuran en la barra emergente". Estos vivían SOLO ahí flotando
      sobre el lienzo. Los que la cinta ya tenía (Fusionar, Editar Nodos,
      Booleanas, Contorno…) quedan donde están: misma función, cero duplicados. */
-  const adoptarEmergente = (id, legacy, key) => {
+  const adoptarEmergente = (id, legacy, key, contenedor) => {
     const b = document.getElementById(id);
     if (!b) return;
     etiquetar(b, legacy);
@@ -384,12 +410,7 @@ function adoptar() {
     /* R19-3: botón solo-icono con etiqueta declarada (Al frente / Al fondo):
        en la cinta CAD los de capa llevan texto, igual que sus hermanos
        Subir/Bajar, para que no sean cajas mudas. */
-    if (swap && swap.texto && !b.textContent.trim()) {
-      const t = document.createElement("span");
-      t.className = "ekko-btn-txt";
-      t.textContent = swap.texto;
-      b.appendChild(t);
-    }
+    if (swap) etiquetaVisible(b, swap.texto);
     /* Exportar: el atajo vive en el title, no en la etiqueta visible. */
     if (id === "btnCtxExportSel") {
       const atajo = /\(Ctrl\+Shift\+C\)/.test(b.textContent);
@@ -402,15 +423,30 @@ function adoptar() {
       }
       if (!b.title || !/Ctrl\+Shift\+C/.test(b.title)) b.title = "Exportar selección (Ctrl+Shift+C)";
     }
-    mover(b, key);
+    mover(b, key, contenedor);
   };
   adoptarEmergente("btnCtxDelete", "delete", "portapapeles");
   adoptarEmergente("btnCtxDuplicate", "duplicate", "portapapeles");
   adoptarEmergente("btnCtxExportSel", "exportSel", "portapapeles");
   /* Escalar -/+ son operaciones de TAMAÑO: comparten su puerta (gris con
-     motivo sin selección, mismo tooltip). */
-  adoptarEmergente("btnCtxScaleDown", "size", "tamano");
-  adoptarEmergente("btnCtxScaleUp", "size", "tamano");
+     motivo sin selección, mismo tooltip).
+     R27 (dueño, estilo LightBurn): la escala y "Igualar" se ANIDAN dentro
+     de la grilla de la caja de selección, no quedan como pastillas sueltas
+     colgando del hogar. Así las tres filas del hogar Tamaño
+     (Alto·Candado·Ancho / Rotación+barra / Agrandar·Igualar·Achicar)
+     comparten las MISMAS columnas y se leen relacionadas. */
+  const grillaTamano = () =>
+    document.querySelector('#topBar .ekko-ribbon-group[data-group="tamano"] .size-control-group');
+  const grilla = grillaTamano();
+  /* Orden de la fila inferior: Agrandar · Igualar · Achicar. */
+  adoptarEmergente("btnCtxScaleUp", "size", "tamano", grilla);
+  adoptarEmergente("btnCtxEqualize", "equalize", "tamano", grilla);
+  adoptarEmergente("btnCtxScaleDown", "size", "tamano", grilla);
+  /* R25: -/+ de tamaño sin etiqueta (solo title). Con texto visible, igual
+     que el resto del hogar Tamaño, para que no sean cajas mudas. */
+  etiquetaVisible(document.getElementById("btnCtxScaleUp"), "Agrandar");
+  etiquetaVisible(document.getElementById("btnCtxEqualize"), "Igualar");
+  etiquetaVisible(document.getElementById("btnCtxScaleDown"), "Achicar");
   adoptarEmergente("btnCtxToFront", "toFront", "organizar");
   adoptarEmergente("btnCtxForward", "bringForward", "organizar");
   adoptarEmergente("btnCtxBackward", "sendBackward", "organizar");
@@ -634,10 +670,15 @@ export function sync() {
   const HOGARES_POR_TAB = {
     base:     ["creacion"],
     edicion:  ["tamano", "organizar", "portapapeles", "lienzo"],
-    image:    ["tamano", "imagen", "trazar"],
+    /* R25: "recorte" (hogar dinámico de Borde/Suavizar/Halo) solo existe
+       cuando hay un recorte de Quitar Fondo; "fusion" entra en image y
+       multiple porque la única selección que la habilita (imagen+vector)
+       cae en multiple, y en image el hogar queda bloqueado con motivo
+       (familia P: visible y bloqueado, no desaparecido). */
+    image:    ["tamano", "imagen", "recorte", "trazar", "fusion"],
     vector:   ["tamano", "vector", "fusion", "huecos", "booleanas", "trazar"],
     text:     ["tamano", "texto", "curvar", "trazar"],
-    multiple: ["tamano", "organizar", "imagen", "booleanas", "trazar"]
+    multiple: ["tamano", "organizar", "imagen", "recorte", "booleanas", "trazar", "fusion"]
   };
 
   /* INICIO = SOLO CREAR (reclamo del dueño, maqueta v3). La clase oculta
@@ -661,12 +702,18 @@ export function sync() {
      hogar entero se va, sus botones no tienen manifiesto que los recorte. */
   current.groups.forEach(g => {
     if (!g.el.isConnected) return;
-    const visible = [...g.body.querySelectorAll("button, .ekko-ribbon-campo, .size-control-group")].some(n =>
-      n.style.display !== "none" &&
-      !n.classList.contains("ekko-command-hidden") &&
-      !n.classList.contains("hidden") &&
-      !n.closest('[data-fusion-btn].ekko-command-hidden')
-    );
+    /* Hogar dinámico (R25): su dueño es el módulo que lo llena
+       (recorteParams pone data-ekkoVisible). El escaneo de botones no sirve
+       acá: sin recorte la tira ni siquiera está montada, y con recorte los
+       controles son inputs, no botones del manifiesto. */
+    const visible = g.def.dinamico
+      ? g.el.dataset.ekkoVisible === "true"
+      : [...g.body.querySelectorAll("button, .ekko-ribbon-campo, .size-control-group")].some(n =>
+          n.style.display !== "none" &&
+          !n.classList.contains("ekko-command-hidden") &&
+          !n.classList.contains("hidden") &&
+          !n.closest('[data-fusion-btn].ekko-command-hidden')
+        );
     /* R22 (dueño): la pestaña decide QUÉ hogares se ve — no solo "Crear en
        Inicio". Si la pestaña está en el mapa, solo se muestran sus hogares
        (los que quedan fuera se ocultan aunque tengan botones vivos: eso es
