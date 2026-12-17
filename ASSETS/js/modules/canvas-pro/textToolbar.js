@@ -2343,6 +2343,42 @@ async function weldTextRun(item) {
             }
         });
     }
+    /* FIX 6 (P2.5/r25p): TEXTO ESPACIADO -> VECTOR.
+       Un grupo espaciado guarda sus letras como PointText, no como contornos.
+       flattenGlyphContours solo recorre Path/CompoundPath, asi que el weld
+       llegaba con 0 contornos y moria en "missing-contour-semantics": el boton
+       Texto a Vector no hacia NADA sobre un texto espaciado (medido en
+       diag-r25m E: glifos=0, owner seguia siendo Group#479 isSpacedGroup).
+       Aca cada PointText del clon se vectoriza EN SU MISMO LUGAR antes de
+       clasificar: textToCompoundPath devuelve la geometria anclada en
+       textItem.point (espacio local del grupo) con matriz identidad, y la
+       matriz propia de la letra se aplica UNA sola vez, igual que el flujo
+       del PointText suelto. */
+    if (converted && !(target instanceof paper.PointText)) {
+        const textos = [];
+        const recolectarTextos = (nodo) => {
+            for (const child of Array.from(nodo.children || [])) {
+                if (child?.data?.isBendGuide || child?.data?.isHandle) continue;
+                if (child.className === "PointText") textos.push(child);
+                else if (child.children) recolectarTextos(child);
+            }
+        };
+        recolectarTextos(converted);
+        for (const texto of textos) {
+            let glifo = null;
+            try {
+                glifo = await textToCompoundPath(texto);
+            } catch (_) { glifo = null; }
+            if (!glifo) continue;
+            glifo.applyMatrix = false;
+            glifo.matrix = texto.matrix ? texto.matrix.clone() : new paper.Matrix();
+            const padre = texto.parent;
+            if (!padre) { try { glifo.remove(); } catch (_) {} continue; }
+            const idx = padre.children.indexOf(texto);
+            padre.insertChild(idx, glifo);
+            try { texto.remove(); } catch (_) {}
+        }
+    }
     const usable = converted?.children?.length
         ? Array.from(converted.children).filter(Boolean)
         : (converted ? [converted] : []);
@@ -2391,7 +2427,17 @@ async function weldTextRun(item) {
        queda exactamente donde estaba la letra, con su proporcion exacta. */
     const beforeNormalize = resultPath.bounds.clone();
     let inkCenterGlobal = null;
-    try {
+    /* NORMALIZACION DE TINTA SOLO PARA PointText REAL (P2.5/r25m).
+
+       Para un grupo curvado/espaciado (target NO es PointText) el measureText
+       mide target.content = undefined -> mide "" -> centro local (0,0), y el
+       translate posterior RE-CENTRABA el grupo entero al origen del canvas:
+       era el "desplazamiento de la seleccion" del Soldar Texto. La union de
+       hijos es inmutable, asi que el grupo se movia entero (owner _tx/_ty
+       [0,-46] -> [0.401,-52.516] medido en diag-r25m). Ahora: si el target
+       no es PointText, la geometria ya es correcta y NO se traslada nada. */
+    const esPointTextReal = target instanceof paper.PointText;
+    if (esPointTextReal) try {
         const c2d = document.createElement('canvas').getContext('2d');
         if (c2d && typeof c2d.measureText === 'function') {
             const j = String(target.justification || 'left');
