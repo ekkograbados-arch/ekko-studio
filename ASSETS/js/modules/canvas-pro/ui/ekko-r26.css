@@ -1,0 +1,364 @@
+/* =========================================================================
+   EKKO STUDIO — R26 · CINTA PROFESIONAL (paquete P1–P7, aprobado 16/12/2026)
+
+   Regla del dueño: código del dueño MANDA. Este archivo SOLO agrega reglas
+   de maquetación de la cinta; ninguna regla de visibilidad de botones.
+
+   Se carga DESPUÉS de ekko-espacio.css para que donde empaten en
+   especificidad gane esta retícula (la auditoría R26 se corrre contra esto).
+
+   Variante elegida en runtime (r26-itera.mjs): "V9-extra" (V8 + compactación
+   extra para el estado Edición+selección):
+     - desborde 0 px en los 7 escenarios medidos: Edición / Vector / Texto /
+       Imagen, con y sin selección (antes +158 / +110 / +57)
+     - alturas {25, 82} · fuentes {11.5} · 0 pageErrors
+
+   P8 (fondo gris neutro de la cinta) NO vive acá: es una PRUEBA con captura
+   antes/después que el dueño aprueba o rechaza. Su beige es Estética Espacial.
+
+   Qué observar / falla sería: ver AUDITORIA-UI-R26.md §5 (checklist).
+   ========================================================================= */
+
+/* --- P3 · compactación: aire para que nada corte en el borde ---
+   (el primer paso 8px/46 no alcanzaba en Edición+selección: el paso extra
+   de abajo es el que cierra en 0; conviven acá para que se lea la historia
+   y el valor final sea el último). */
+.ekko-ribbon-group {
+    padding: 6px 8px 0 !important;
+}
+/* El título del hogar vive pegado a los márgenes de 8px. */
+.ekko-ribbon-group-head {
+    margin: 0 -8px;
+}
+.ekko-ribbon-group-body {
+    gap: 3px 8px !important;
+}
+.ekko-ribbon-group-body > button {
+    padding: 2px 6px !important;
+    font-size: 11.5px !important;
+}
+.ekko-ribbon-group-body > .size-control-group {
+    gap: 4px 8px !important;
+}
+.ekko-ribbon-group-body > .size-control-group .toolbar-number-label {
+    padding: 0 6px !important;
+    gap: 4px !important;
+}
+.ekko-ribbon-group-body > .size-control-group .toolbar-input-number {
+    width: 46px !important;
+}
+
+/* --- P3 · compactación EXTRA (variante V9 medida): el estado Edición CON
+   selección suma +57px porque Portapapeles gana el botón "Exportar
+   Selección" (195px) y pasa de 96 a 299. Con esto: 0 de desborde en los
+   7 escenarios del iterador, incluido Edición+selección. --- */
+.ekko-ribbon-group {
+    padding: 6px 4px 0 !important;
+}
+.ekko-ribbon-group-head {
+    margin: 0 -4px;
+}
+.ekko-ribbon-group-body {
+    gap: 3px 6px !important;
+}
+.ekko-ribbon-group-body > button {
+    padding: 2px 5px !important;
+}
+.ekko-ribbon-group-body > .size-control-group .toolbar-input-number {
+    /* 58px y no 40: el valor se escribe con 2 decimales ("14.22" = 44px de
+       texto) y a 40 el campo recortaba el número a la vista del cliente
+       (medido con r27-campos.mjs: scroll=44 > caja=26). padding 4 para que
+       el contenido (58 - 8 - 2 = 48px) alcance holgado. */
+    width: 58px !important;
+    padding: 2px 4px !important;
+}
+.ekko-ribbon-group-body > .size-control-group .toolbar-number-label {
+    padding: 0 4px !important;
+}
+
+/* --- R27 · GRILLA RELACIONAL DE TAMAÑO (estilo LightBurn, pedido del
+   dueño: "simétricos pero RELACIONADOS… si algo es del tamaño, todo en una
+   fila y columnas secundarias dentro del hogar").
+
+   3 columnas × 3 filas, y las columnas se dimensionan por CONTENIDO
+   (max-content): una caja numérica sale ancha, un icono chico, la barra
+   más ancha — pero las TRES filas comparten las mismas columnas, así que
+   quedan alineadas y proporcional entre sí.
+
+     fila 1 │ Alto  │ Candado │ Ancho
+     fila 2 │ Rotación (+caja) │ ▬▬ barra (ocupa 2 columnas) ▬▬
+     fila 3 │ Agrandar │ Igualar │ Achicar
+
+   El orden del DOM (index.html + ribbonLayout) ES el orden de la grilla,
+   así que no hace falta `order`. --- */
+.ekko-ribbon-group[data-group="tamano"] .size-control-group {
+    display: grid !important;
+    grid-template-columns: repeat(3, max-content) !important;
+    grid-auto-rows: min-content !important;
+    gap: 6px 8px !important;
+    align-content: center !important;
+    justify-content: start !important;
+    align-items: center !important;
+}
+/* Fila 2: la barra de rotación ocupa las DOS columnas de la derecha, justo
+   debajo de Candado·Ancho — misma proporción que la fila de arriba. */
+.ekko-ribbon-group[data-group="tamano"] #ctxRotationSlider {
+    grid-column: 2 / span 2 !important;
+}
+/* Fila 1/2: el CAMPO ocupa la celda entera y su input se alinea a la
+   DERECHA de la celda (space-between). Sin esto, el input se desplaza según
+   el largo del texto ("Alto"=26px vs "Rotación"=48px) y en una misma
+   COLUMNAS las cajas numéricas no caían una debajo de otra (medido con
+   r27-celdas.mjs: input de Alto en x=30, el de Rotación en x=53). */
+.ekko-ribbon-group[data-group="tamano"] .size-control-group .toolbar-number-label {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    width: 100% !important;
+}
+/* Fila 3: los tres botones, UNO por columna (misma altura que los campos
+   de 25px para que las filas cierren parejas). El candado queda fuera:
+   él ya tiene sus reglas propias de 25×25. */
+.ekko-ribbon-group[data-group="tamano"] .size-control-group > button:not(.size-lock-btn) {
+    height: 25px !important;
+    padding: 2px 6px !important;
+    font-size: 11.5px !important;
+    justify-content: center !important;
+    /* La caja del botón llena la celda: así su borde izquierdo/derecho
+       coincide EXACTO con el de la caja de la fila de arriba. */
+    width: 100% !important;
+    justify-self: stretch !important;
+}
+/* La pastilla bloqueada mide 25 exactos: sin padding ni borde de layout;
+   el punteado que la delata como "bloqueada" pasa a outline (no ocupa caja). */
+.ekko-ribbon-group-body > .size-control-group.ekko-locked {
+    padding: 0 !important;
+    border: none !important;
+    outline: 1px dashed var(--ekko-borde-bloqueado, #8a8f98);
+    outline-offset: -1px;
+}
+
+/* --- P2 · TIPOGRAFÍA en una fila: [fuente] [tamaño] [B] [I] [U] ---
+   Antes: escalera (I arriba, U abajo, B al centro). --- */
+.ekko-ribbon-group[data-group="texto"] .ekko-ribbon-group-body {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    align-content: center !important;
+    gap: 8px !important;
+}
+
+/* --- P4 · RETÍCULA: fuente única 11.5px en toda la cinta (la pirámide de
+   ekko-espacio ya impone 11.5 en .btn-action; esto cubre los rezagados:
+   bloque Tamaño 16, candado y selector de fuente 12/13), pastillas de 25px,
+   candado con el mismo icono 17×17 (quitaba el 15). --- */
+#topBar .ekko-ribbon-campo,
+#topBar .toolbar-number-label,
+#topBar .toolbar-input-number,
+#topBar .toolbar-select,
+#topBar .toolbar-slider-container,
+#topBar .selected-font-trigger,
+#topBar .size-lock-btn,
+.ekko-ribbon-group .size-control-group {
+    font-size: 11.5px !important;
+}
+#topBar .custom-font-dropdown,
+#topBar .selected-font-trigger {
+    height: 25px !important;
+}
+#topBar .size-lock-btn svg,
+#topBar .size-lock-btn .ekko-ic {
+    width: 17px !important;
+    height: 17px !important;
+}
+
+/* --- P5 · SOLO-ICONO cuadrado 25×25: B / I / U / Soldar y el candado.
+   Lista EXPLÍCITA: un :has(svg:only-child) genérico se comió en pruebas a
+   botones icono+texto suelto (su texto es nodo de texto, no elemento). --- */
+.ekko-ribbon-group-body > #btnCtxBold,
+.ekko-ribbon-group-body > #btnCtxItalic,
+.ekko-ribbon-group-body > #btnCtxUnderline,
+.ekko-ribbon-group-body > #btnCtxWeld,
+.ekko-ribbon-group-body .size-lock-btn {
+    width: 25px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    /* La Estética Espacial les impone 999px (a 25×25 salían CÍRCULOS);
+       el dueño pidió cuadrados: el mismo radio 4px del resto de la cinta. */
+    border-radius: 4px !important;
+}
+
+/* --- P6 · APAGADO LEGIBLE: pastilla plana gris + icono desaturado, a
+   diferencia clara de la pastilla blanca activa (antes: casi idénticas). --- */
+[data-fusion-btn].ekko-locked {
+    opacity: 0.6 !important;
+    filter: grayscale(0.75) !important;
+    background: rgba(148, 163, 184, 0.16) !important;
+    border: 1px dashed rgba(100, 116, 139, 0.5) !important;
+    color: #64748b !important;
+    box-shadow: none !important;
+}
+[data-fusion-btn].ekko-locked:hover,
+[data-fusion-btn].ekko-locked:focus-visible {
+    opacity: 0.85 !important;
+    background: rgba(148, 163, 184, 0.26) !important;
+    outline: 1px dashed #94a3b8;
+    outline-offset: 1px;
+}
+
+/* --- P7 · CREAR: etiqueta en UNA sola línea y anchos PAREJOS.
+   "Cargar Imagen / SVG" ocupaba 3 líneas y medía 119px naturales contra los
+   78 de los demás (medido con r26-medir-crear.mjs): min-width al máximo
+   natural iguala los 7 sin truncar ninguno. --- */
+.ekko-ribbon-group[data-modo="grandes"] .ekko-ribbon-group-body > button {
+    white-space: nowrap !important;
+    width: auto !important;
+    min-width: 119px;
+}
+
+/* --- P3/P4 · ALTURA DE HOGAR 112px: la medida que hizo que Edición y
+   Vector quepan sin scrollear (a 96 los grupos se envolvían en más columnas
+   y desbordaban +114/+74; a 112 el desborde es 0 en las 4 pestañas).
+   Parámetros conserva 96 (su superficie está medida a esa altura) y los
+   hogares CONTRAÍDOS quedan en 0 (el :not() no los toca). --- */
+.ekko-ribbon-group:not(.is-collapsed) .ekko-ribbon-group-body {
+    height: 112px !important;
+    min-height: 112px !important;
+}
+.ekko-ribbon-group:not(.is-collapsed)[data-group="parametros"] .ekko-ribbon-group-body {
+    height: 96px !important;
+    min-height: 96px !important;
+}
+
+/* --- R27 · IGUALAR TAMAÑO en estado ARMADO (format painter).
+   Copió las dimensiones y espera al objeto destino: tiene que SEERSE distinto
+   de un clic normal, o el cliente no sabe que la copia está en la mano. --- */
+.ekko-ribbon-group #btnCtxEqualize.ekko-armado {
+    background: rgba(124, 58, 237, 0.18) !important;
+    border-color: #7c3aed !important;
+    color: #6d28d9 !important;
+    box-shadow: inset 0 0 0 1px #7c3aed !important;
+    opacity: 1 !important;
+    filter: none !important;
+}
+
+/* =========================================================================
+   R27 · GRILLAS RELACIONALES DEL RESTO DE HOGARES (estilo LightBurn)
+
+   El cuerpo de hogar es flex COLUMNA con wrap (ekko-ribbon.css:112) y los
+   botones traen `align-self: center` (ekko-ribbon.css:231): cada uno queda
+   CENTRADO dentro de su columna y los bordes izquierdos NO se alinean.
+   Medido con r27-hogares.mjs en la columna de Organizar:
+       Alinear@16 · Agrupar@14 · Desagrupar@4 · Distribuir@11  (¡mismo eje!)
+
+   Con `display: grid` la celda se estira a la columna, así que TODOS los
+   bordes caen en un mismo eje y las filas quedan de 2-3 botones
+   relacionados, con las columnas secundarias alineadas dentro del hogar.
+
+   Regla del dueño: SIMÉTRICOS pero RELACIONADOS. El orden del DOM
+   (ORDEN_HOGARES de ribbonLayout.js) ES el orden de lectura de la grilla.
+   ========================================================================= */
+.ekko-ribbon-group[data-group="organizar"] .ekko-ribbon-group-body,
+.ekko-ribbon-group[data-group="portapapeles"] .ekko-ribbon-group-body,
+.ekko-ribbon-group[data-group="lienzo"] .ekko-ribbon-group-body,
+.ekko-ribbon-group[data-group="vector"] .ekko-ribbon-group-body,
+.ekko-ribbon-group[data-group="booleanas"] .ekko-ribbon-group-body,
+.ekko-ribbon-group[data-group="trazar"] .ekko-ribbon-group-body,
+.ekko-ribbon-group[data-group="curvar"] .ekko-ribbon-group-body {
+    display: grid !important;
+    grid-auto-rows: min-content !important;
+    align-content: center !important;
+    justify-content: center !important;
+    align-items: center !important;
+    /* El gap base del cuerpo es 3px 12px (ekko-ribbon.css:118). Con 12px de
+       columna, Organizar mediría 364+36 = 400px y desbordaría su cuerpo de
+       381 (medido con r27-hogares.mjs). 4px da 376: cabe y sigue habiendo
+       aire legible entre columnas. */
+    column-gap: 4px !important;
+}
+
+/* --- ORGANIZAR · 4 columnas × 4 filas (15 botones) -----------------------
+   fila 1 │ Alinear     │ Centrar H │ Centrar V │ Centrar total
+   fila 2 │ Distribuir  │ Dist. H   │ Dist. V   │ (aire)
+   fila 3 │ Agrupar     │ Desagrupar│ Voltear H │ Voltear V
+   fila 4 │ Al frente   │ +         │ −         │ Al fondo
+
+   Cada botone va a su CELDA EXPLÍCITA (grid-area). No es capricho: si un
+   botón se oculta (el renderer pone display:none cuando la regla del
+   manifiesto no se cumple), con auto-placement los demás se REORDENARÍAN
+   y las filas se mezclarían; con celda fija solo queda un hueco en el
+   lugar del control que falta. --- */
+.ekko-ribbon-group[data-group="organizar"] .ekko-ribbon-group-body {
+    grid-template-columns: repeat(4, max-content) !important;
+}
+.ekko-ribbon-group[data-group="organizar"] [data-fusion-btn="align"] { grid-area: 1 / 1; }
+.ekko-ribbon-group[data-group="organizar"] #proBtnCenterH          { grid-area: 1 / 2; }
+.ekko-ribbon-group[data-group="organizar"] #proBtnCenterV          { grid-area: 1 / 3; }
+.ekko-ribbon-group[data-group="organizar"] #proBtnCenterBoth       { grid-area: 1 / 4; }
+.ekko-ribbon-group[data-group="organizar"] [data-fusion-btn="distribute"]:not(#proBtnDistributeH):not(#proBtnDistributeV) { grid-area: 2 / 1; }
+.ekko-ribbon-group[data-group="organizar"] #proBtnDistributeH     { grid-area: 2 / 2; }
+.ekko-ribbon-group[data-group="organizar"] #proBtnDistributeV     { grid-area: 2 / 3; }
+.ekko-ribbon-group[data-group="organizar"] [data-fusion-btn="group"]:not(#btnCtxGroup) { grid-area: 3 / 1; }
+.ekko-ribbon-group[data-group="organizar"] #proBtnUngroup          { grid-area: 3 / 2; }
+.ekko-ribbon-group[data-group="organizar"] #btnCtxFlipH            { grid-area: 3 / 3; }
+.ekko-ribbon-group[data-group="organizar"] #btnCtxFlipV            { grid-area: 3 / 4; }
+.ekko-ribbon-group[data-group="organizar"] #btnCtxToFront          { grid-area: 4 / 1; }
+.ekko-ribbon-group[data-group="organizar"] #btnCtxForward          { grid-area: 4 / 2; }
+.ekko-ribbon-group[data-group="organizar"] #btnCtxBackward         { grid-area: 4 / 3; }
+.ekko-ribbon-group[data-group="organizar"] #btnCtxToBack           { grid-area: 4 / 4; }
+/* Subir/Bajar capa son pastillas cortas (+ / −): estiradas a la columna
+   de 95px quedarían como cajas vacías... salvo que se LLENE la celda, que
+   es lo que pide el dueño (celdas idénticas). Se estiran como los demás y
+   su contenido (icono + signo) se centra para que la celda no parezca
+   vacía a la izquierda. */
+.ekko-ribbon-group[data-group="organizar"] #btnCtxForward,
+.ekko-ribbon-group[data-group="organizar"] #btnCtxBackward {
+    justify-self: stretch !important;
+    text-align: center !important;
+}
+
+/* --- PORTAPAPELES · 2 columnas + Exportar a todo el ancho ---------------
+   fila 1 │ Eliminar │ Duplicar
+   fila 2 │ Copiar   │ Pegar
+   fila 3 │ Exportar Selección (ocupa las 2 columnas)
+
+   Sin el span, Exportar (193px) en una celda de 77 ensancharía SOLO la
+   primera columna y quedaría asimétrico. --- */
+.ekko-ribbon-group[data-group="portapapeles"] .ekko-ribbon-group-body {
+    grid-template-columns: repeat(2, max-content) !important;
+}
+.ekko-ribbon-group[data-group="portapapeles"] [data-fusion-btn="exportSel"] {
+    grid-column: 1 / -1 !important;
+}
+
+/* --- LIENZO · 2 columnas × 3 filas -------------------------------------
+   fila 1 │ Ajustar Vista │ Reglas
+   fila 2 │ Guías         │ Cotas (mm)
+   fila 3 │ 100%          │ (aire)                                        */
+.ekko-ribbon-group[data-group="lienzo"] .ekko-ribbon-group-body {
+    grid-template-columns: repeat(2, max-content) !important;
+}
+
+/* --- VECTOR · 2 columnas × 3 filas -------------------------------------
+   fila 1 │ Editar Nodos │ Tijera
+   fila 2 │ Descomponer  │ Auditar Vectores
+   fila 3 │ Eliminar Nodo│ Salir de edición                             */
+.ekko-ribbon-group[data-group="vector"] .ekko-ribbon-group-body {
+    grid-template-columns: repeat(2, max-content) !important;
+}
+
+/* --- BOOLEANAS · 1 columna × 4 filas. El hogar mide 97px: solo entra UN
+   botón por fila, así que la grilla lo que aporta es que los cuatro
+   midan LO MISMO y sus bordes caigan en el mismo eje (antes: 65/69/97/87
+   centrados uno debajo del otro). --- */
+.ekko-ribbon-group[data-group="booleanas"] .ekko-ribbon-group-body {
+    grid-template-columns: max-content !important;
+}
+
+/* --- TRAZAR y CURVAR · 1 columna: mismo criterio (un botón por fila,
+   todos del mismo ancho y alineados a la izquierda del hogar).
+   #btnCtxWeld sigue mandando su 25×25 de P5. --- */
+.ekko-ribbon-group[data-group="trazar"] .ekko-ribbon-group-body,
+.ekko-ribbon-group[data-group="curvar"] .ekko-ribbon-group-body {
+    grid-template-columns: max-content !important;
+}
