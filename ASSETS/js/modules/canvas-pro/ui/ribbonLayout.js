@@ -265,8 +265,9 @@ function etiquetaVisible(btn, texto) {
 /* Cache-busting del sprite (R18): los <use> con href fijo heredan la copia
    del navegador; si el sprite se actualizó (candado, rotar…), el cliente
    seguía viendo el VIEJO y los íconos nuevos salían vacíos. La versión se
-   sube a mano cuando cambie el sprite. */
-const SPRITE_V = "ASSETS/ui/ekko-icons.svg?v=20#";
+   sube a mano cuando cambie el sprite. R29: v=21 — ekko-candado-abierto
+   con el arco levantado (hueco claro) para que se vea el estado libre. */
+const SPRITE_V = "ASSETS/ui/ekko-icons.svg?v=21#";
 
 function adoptar() {
   if (!layout) return;
