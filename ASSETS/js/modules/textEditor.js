@@ -138,12 +138,43 @@ export function startTextEditing(textItem) {
        fuera del textarea cerraba la sesion: agarrar un tirador aceptaba el
        texto a la fuerza y ya no se podia seguir editando.
        La sesion ahora se SUSPENDE (no se cierra): el texto se muestra, el
-       textarea se esconde y el lienzo recibe el puntero. Al soltar, la
-       sesion se reanuda con el caret donde estaba. Es conmutativo: da lo
-       mismo escribir y luego escalar que escalar y luego escribir. */
+       textarea se esconde y el lienzo recibe el puntero. Al soltar, si el
+       puntero se movio (arrastre/escala) la sesion se reanuda con el caret
+       donde estaba; si fue un simple CLIC, la sesion se cierra y la pieza
+       queda seleccionada (R28: un texto nunca queda inalcanzable). Es
+       conmutativo: da lo mismo escribir y luego escalar que escalar y luego
+       escribir. */
     let suspended = false;
     let caretStart = 0;
     let caretEnd = 0;
+    /* Posicion del puntero al SUSPENDER (R28): al soltar se compara con la
+       posicion final para distinguir un CLIC de un ARRASTRE real. Clin:
+         - sin movimiento  -> la sesion se CIERRA (finish) y el mismo clic
+           deja la pieza seleccionada: nunca queda un texto inalcanzable.
+         - con movimiento  -> la sesion se REANUDA y se sigue escribiendo
+           (contrato R26: transformar sin aceptar la edicion). */
+    let suspX = null;
+    let suspY = null;
+    /* R28 · EL GESTO CANCELADO NO PUEDE MORIR A MEDIO CAMINO.
+       Si el pointerdown se cancela (un tirador queda bajo la barra
+       emergente y handleOutsideClick hace preventDefault para que la barra
+       no se lleve el gesto), el navegador SUPRIME TODA la familia mouse de
+       ese gesto: no hay mousedown, mousemove ni mouseup nativos. Paper.js
+       solo escucha mouse, asi que el down sintetico arrancaba la
+       transformacion pero nada podia terminarla — rotationActive/resizeActive
+       quedaban clavados, la transaccion siguió abierta y la sesion de texto
+       nunca reanudaba (texto helado: "no puedo seleccionarlo ni arrastrarlo
+       ni editarlo"). gestoCancelado avisa al traductor (ver mas abajo) para
+       que cada pointer* del gesto se traduzca a su gemelo mouse. */
+    let gestoCancelado = false;
+    /* R28 · ¿EL MOUSEUP REAL YA LLEGÓ? Si el cliente hizo un CLIC y el
+       navegador entrego el up ANTES de que reexpedirAlLienzo despachara su
+       down sintetico, paper quedaria con un mousedown sin su mouseup:
+       window.dragging se queda clavado y el SIGUIENTE movimiento
+       teletransporta la pieza hacia el cursor (medido en matriz C: un clic
+       en vacio movia el texto 841px). Con esta marca, el down sintetico se
+       cierra con su up par en el mismo despacho. */
+    let upRealVisto = false;
 
     function mostrarTextoEnCanvas() {
         textItem.visible = true;
@@ -158,9 +189,11 @@ export function startTextEditing(textItem) {
         try { paper.view.update(); } catch (_) {}
     }
 
-    function suspend() {
+    function suspend(e) {
         if (closed || suspended) return;
         suspended = true;
+        suspX = (e && typeof e.clientX === "number") ? e.clientX : null;
+        suspY = (e && typeof e.clientY === "number") ? e.clientY : null;
         caretStart = area.selectionStart ?? 0;
         caretEnd = area.selectionEnd ?? caretStart;
         publishTextEditorState("transforming", textItem, area.value);
@@ -410,11 +443,15 @@ export function startTextEditing(textItem) {
 
     /* Detector de clics externos global.
        Cinco destinos, cinco caminos distintos:
-         - sobre el textarea PERO cayendo en un tirador o en el borde de la
-           caja -> SALVA AL LIENZO (pasaje a traves). Sin esto el textarea,
-           que tapa el texto con un margen de 8px al costado y 4px arriba y
-           abajo, se comeria los clics de las esquinas: agarrar un tirador
-           mientras se escribe seria imposible (no interactua).
+         - sobre el textarea con clic IZQUIERDO (R28): se SUSPENDE y se
+           re-expide al lienzo, igual que un tirador. Antes solo se salvaban
+           los tiradores/borde y el resto del textarea se comia el clic
+           (solo acomodaba el caret): con la sesion viva el texto era
+           inalcanzable — ni clic ni arrastre ni doble clic llegaban al
+           lienzo ("no puedo volver a seleccionarlo ni arrastrarlo ni
+           editarlo"). Al soltar, un clic cierra la sesion y deja la pieza
+           seleccionada; un arrastre la reanuda (ver handleCanvasMouseUp).
+           El boton derecho conserva el pasaje a traves sobre tiradores.
          - sobre un FONDO de panel (no un control) con un tirador debajo ->
            pasaje a traves IGUAL que arriba: la barra emergente puede quedar
            fisicamente encima de un tirador (texto cerca del borde superior,
@@ -423,7 +460,9 @@ export function startTextEditing(textItem) {
            cliente caia en la barra y cortaba la sesion). Un clic sobre un
            CONTROL del panel (boton, campo, slider) NO se roba: es intencion
            de usar el panel, no de transformar.
-         - sobre el lienzo, sobre la pieza o su caja -> SUSPENDE (seguir editando)
+         - sobre el lienzo, sobre la pieza o su caja -> SUSPENDE; al soltar,
+           CLIC (<=4px) = cierra la sesion y deja la pieza seleccionada,
+           ARRASTRE = reanuda y se sigue escribiendo (R28 + contrato R26)
          - sobre el lienzo vacio -> acepta y listo
          - sobre un panel de la interfaz -> acepta */
     const reexpedirAlLienzo = (e) => {
@@ -442,8 +481,24 @@ export function startTextEditing(textItem) {
             if (closed || !suspended) return;
             const gesto = /down/.test(e.type) ? "down" : (/up/.test(e.type) ? "up" : "move");
             const datos = { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button ?? 0, buttons: gesto === "up" ? 0 : 1 };
-            canvas.dispatchEvent(new PointerEvent("pointer" + gesto, { ...datos, pointerId: e.pointerId ?? 1, pointerType: e.pointerType ?? "mouse", isPrimary: e.isPrimary ?? true }));
-            canvas.dispatchEvent(new MouseEvent("mouse" + gesto, datos));
+            const expedir = (g) => {
+                const d = g === gesto ? datos : { ...datos, buttons: g === "up" ? 0 : 1 };
+                canvas.dispatchEvent(new PointerEvent("pointer" + g, { ...d, pointerId: e.pointerId ?? 1, pointerType: e.pointerType ?? "mouse", isPrimary: e.isPrimary ?? true }));
+                canvas.dispatchEvent(new MouseEvent("mouse" + g, d));
+            };
+            /* La marca se LEE ANTES de expedir: el propio pointerdown
+               sintetico que acaba de salir vuelve a pasar por
+               handleOutsideClick en captura. */
+            const yaSubioElUp = upRealVisto;
+            expedir(gesto);
+            /* R28 · EL PAR DEL GESTO SE CIERRA SI EL UP REAL YA PASO.
+               Un clic puede soltar el mouseup antes de que este down
+               sintetico se despache (ambos son timeouts y el navegador
+               entrego el up en el mismo latido). En ese caso se despacha el
+               up gemelo junto con el down: paper recibe un clic completo y
+               nunca queda con window.dragging clavado — que era lo que
+               hacia que el siguiente clic teletransportara la pieza. */
+            if (gesto === "down" && yaSubioElUp) expedir("up");
         }, 0);
     };
     /* ¿El nodo tocado es un control de la interfaz (boton, campo, slider)?
@@ -459,8 +514,38 @@ export function startTextEditing(textItem) {
         return false;
     };
     const handleOutsideClick = (e) => {
+        /* R28: al nacer un gesto REAL se limpian las marcas del anterior.
+           Antes de cualquier rama — el guard de abajo corta si la sesion ya
+           esta suspendida, y las marcas tienen que reflejar EL gesto de ESTE
+           pointerdown, no el precedente. isTrusted es la linea: los
+           pointerdown SINTETICOS que reexpedirAlLienzo despacha al lienzo
+           (y que vuelven a pasar por aqui en captura) no inician nada — si
+           limpiaran las marcas, gestoCancelado moriria antes del primer
+           move y el traductor nunca arrancaria. */
+        if (e.type === "pointerdown" && e.isTrusted) {
+            gestoCancelado = false;
+            upRealVisto = false;
+        }
         if (closed || suspended) return;
         if (e.target === area) {
+            /* R28 · EL CLIC SOBRE LAS LETRAS YA NO SE COME.
+               El textarea tapa el texto mientras la sesion esta viva: un clic
+               encima solo acomodaba el caret y NUNCA llegaba al lienzo, asi
+               que el cliente quedaba sin salida — el texto oculto, la sesion
+               viva, y ni clic ni arrastre ni doble clic hacian nada visible
+               ("no puedo volver a seleccionarlo ni arrastrarlo ni editarlo").
+               Ahora el clic izquierdo se SUSPENDE y se re-expide al lienzo,
+               igual que un tirador: el gesto SELECCIONA la pieza (o la
+               arrastra), y al soltar sin haber transformado nada la sesion
+               se CIERRA (handleCanvasMouseUp). Arrastrar o escalar sigue
+               reanudando la sesion para seguir escribiendo (contrato R26).
+               El botón derecho conserva el comportamiento viejo: solo el
+               pasaje a traves sobre un tirador de la caja. */
+            if (!e.button) {
+                suspend(e);
+                reexpedirAlLienzo(e);
+                return;
+            }
             try {
                 /* ¿El punto cae sobre la caja de seleccion (borde o tiradores)?
                    hitTest del grupo de caja; el interior del rectangulo no
@@ -472,7 +557,7 @@ export function startTextEditing(textItem) {
                     tolerance: 10 / (paper.view?.zoom || 1)
                 });
                 if (golpe) {
-                    suspend();
+                    suspend(e);
                     reexpedirAlLienzo(e);
                 }
             } catch (_) {}
@@ -495,10 +580,17 @@ export function startTextEditing(textItem) {
                     if (golpe) {
                         /* La barra NO ve este clic: si el fondo del panel
                            mueve la barra al arrastrar (contextualMenu.js lo
-                           hace), moveria la barra en vez de escalar el texto. */
+                           hace), moveria la barra en vez de escalar el texto.
+                           stopPropagation es lo que logra eso; preventDefault
+                           es lo que mataba el gesto (R28): al cancelar el
+                           pointerdown el navegador suprime la familia mouse
+                           completa y paper nunca veia el mouseup. Marca
+                           gestoCancelado para que el traductor le entregue a
+                           paper los moves y el up en su familia. */
                         e.preventDefault();
                         e.stopPropagation();
-                        suspend();
+                        gestoCancelado = true;
+                        suspend(e);
                         reexpedirAlLienzo(e);
                         return;
                     }
@@ -508,7 +600,11 @@ export function startTextEditing(textItem) {
         if (e.target === canvas) {
             try {
                 if (punteroSobreLaPieza(puntoDelEvento(e))) {
-                    suspend();
+                    /* R28: el mismo clic que suspende la sesion la CIERRA
+                       al soltar si no hubo arrastre (handleCanvasMouseUp):
+                       clic sobre la pieza = seleccionar y salir de edicion.
+                       Con arrastre real se reanuda y se sigue escribiendo. */
+                    suspend(e);
                     return;
                 }
             } catch (_) {}
@@ -562,19 +658,62 @@ export function startTextEditing(textItem) {
         document.addEventListener("mousemove", reexpedirPunteroDuranteArrastre, true);
         document.addEventListener("pointerup", reexpedirPunteroDuranteArrastre, true);
         document.addEventListener("mouseup", reexpedirPunteroDuranteArrastre, true);
+        /* R28 · TRADUCTOR DEL GESTO CANCELADO.
+           Cuando el pointerdown fue cancelado (tirador bajo la barra), el
+           navegador no emite NI UN evento mouse para ese gesto: los
+           pointermove/pointerup siguen llegando, pero paper solo escucha
+           mouse. Sin esto el down sintetico arrancaba la transformacion y
+           nada podia terminarla (rot/resize clavados, transaccion abierta,
+           sesion de texto zombi). Mientras gestoCancelado dure, cada
+           pointer* se traduce a su gemelo mouse SOBRE EL LIENZO: paper ve
+           el gesto completo y handleCanvasMouseUp recibe su up y reanuda o
+           cierra la sesion. El gemelo despachado no re-entra (es de familia
+           mouse y el traductor solo toca pointer*), y apunta al lienzo, asi
+           que reexpedirPunteroDuranteArrastre lo ignora (target===canvas). */
+        const traducirGestoCancelado = (e) => {
+            if (closed || !gestoCancelado) return;
+            if (String(e.type).indexOf("pointer") !== 0) return;
+            const gesto = /down/.test(e.type) ? "down" : (/up/.test(e.type) ? "up" : "move");
+            const datos = { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button ?? 0, buttons: gesto === "up" ? 0 : (e.buttons ?? 1) };
+            canvas.dispatchEvent(new MouseEvent("mouse" + gesto, datos));
+        };
+        document.addEventListener("pointermove", traducirGestoCancelado, true);
+        document.addEventListener("pointerup", traducirGestoCancelado, true);
         /* mouseup en CAPTURA ademas del de burbuja: si un panel corta la
            propagacion del mouseup, la reanudacion no se pierde. */
         document.addEventListener("mouseup", handleCanvasMouseUp, true);
         document.addEventListener("mouseup", handleCanvasMouseUp);
     }, 50);
 
-    /* AL SOLTAR EL PUNTERO VOLVER A EDITAR.
-       El tirador o el arrastre ya hicieron su trabajo: la sesion se
-       reanuda con el caret donde estaba, para que el cliente siga
-       escribiendo sin tener que volver a abrir el editor. */
-    const handleCanvasMouseUp = () => {
+    /* AL SOLTAR EL PUNTERO: CLIC = CERRAR, ARRASTRE = SEGUIR ESCRIBIENDO (R28).
+       El tirador o el arrastre ya hicieron su trabajo. Si el puntero NO se
+       movio respecto de donde se suspendio (umbral 4px), el gesto fue un
+       CLIC: la sesion se CIERRA con finish(true) y la pieza queda
+       seleccionada por ese mismo clic — asi nunca queda un texto
+       inalcanzable tras arrastrarlo a una esquina. Si el puntero se movio
+       (tirador, cuerpo, rotacion) la sesion se REANUDA con el caret donde
+       estaba, como hasta ahora (contrato R26: transformar sin aceptar la
+       edicion y despues seguir escribiendo). Si la posicion no se pudo
+       medir, se reanuda por seguridad (comportamiento viejo).
+       El cierre/reanudacion se difiere a un timeout para que selection.js
+       termine su mouseUp primero (mismo orden de fases de siempre). */
+    const handleCanvasMouseUp = (e) => {
         if (closed || !suspended) return;
-        setTimeout(() => { if (!closed) resume(); }, 0);
+        /* R28: este up (el real o su gemelo traducido) cierra las marcas
+           del gesto — reexpedirAlLienzo ya no necesita emparejar y el
+           traductor deja de traducir hasta el proximo pointerdown. */
+        upRealVisto = true;
+        gestoCancelado = false;
+        const medible = suspX != null && suspY != null
+            && e && typeof e.clientX === "number" && typeof e.clientY === "number";
+        const seMovio = !medible
+            || Math.abs(e.clientX - suspX) > 4
+            || Math.abs(e.clientY - suspY) > 4;
+        setTimeout(() => {
+            if (closed) return;
+            if (seMovio) resume();
+            else finish(true);
+        }, 0);
     };
 }
 
