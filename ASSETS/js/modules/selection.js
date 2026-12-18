@@ -1528,6 +1528,17 @@ const _initSelectionTool = function() {
     if (typeof clearSmartGuides === "function") clearSmartGuides();
 
     window.updateSelectionBox(window.selectedItem);
+    /* R28 (queja del dueño: "no puedo editarlo"): la barra contextual se
+       ancla en el MOUSEDOWN del arrastre y con timers de 260/700ms que
+       pueden caer EN MEDIO del movimiento. Al soltar, el objeto quedó en
+       otra posición y la barra quedó vieja, encima de él: cualquier clic
+       —hasta el doble clic— caía en la barra y no en el texto. Aquí, con
+       la caja ya en su posición final, se vuelve a anclar ENCIMA de la
+       selección (nunca sobre ella), respetando posición manual y
+       arrastre propio de la barra (toolbarDragged / customToolbar*). */
+    if (typeof window.updateContextualMenu === 'function') {
+      window.updateContextualMenu(window.selectedItem);
+    }
     paper.view.update();
   };
 
