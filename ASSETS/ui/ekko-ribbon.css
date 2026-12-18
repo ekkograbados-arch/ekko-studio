@@ -301,6 +301,96 @@
     pointer-events: none;
 }
 
+/* -----------------------------------------------------------------------
+   R29 · HOGAR TAMAÑO AUTO-SUFICIENTE (reclamo del dueño 18/12: "el hogar
+   de tamaño sigue estando mal: Ancho aparece abajo en una segunda fila
+   que comparte con Rotación").
+
+   RAÍZ MEDIDA EN RUNTIME (r29-antes.mjs, reproduciendo su entorno): su
+   index.html linkea ASSETS/ui/ekko-r26.css pero esa hoja NO está en su
+   repositorio (su servidor la sirve en 404). Sin ella mandaba la grilla
+   de 2 columnas de arriba (grid-template-columns: max-content
+   max-content) y con el orden DOM Alto·Candado·Ancho el ANCHO caía en la
+   MISMA FILA que ROTACIÓN — su queja exacta. Con la hoja R26 la grilla
+   salía de 3 columnas y todo correcto.
+
+   ESTE BLOQUE replica las medidas de ekko-r26.css (R27 · grilla
+   relacional estilo LightBurn) con especificidad #topBar para que gane
+   aunque la hoja R26 no cargue. Con R26 presente los valores son
+   idénticos: cero conflicto, el hogar sale igual en los dos casos.
+
+     fila 1 │ Alto │ Candado │ Ancho
+     fila 2 │ Rotación (+caja) │ ▬▬ barra (ocupa 2 columnas) ▬▬
+     fila 3 │ Agrandar │ Igualar │ Achicar
+   ----------------------------------------------------------------------- */
+#topBar .ekko-ribbon-group[data-group="tamano"] .size-control-group {
+    display: grid !important;
+    grid-template-columns: repeat(3, max-content) !important;
+    grid-auto-rows: min-content !important;
+    gap: 6px 8px !important;
+    align-content: center !important;
+    justify-content: start !important;
+    align-items: center !important;
+    font-size: 11.5px !important;
+}
+/* La barra de rotación ocupa las DOS columnas de la derecha, debajo de
+   Candado·Ancho. */
+#topBar .ekko-ribbon-group[data-group="tamano"] #ctxRotationSlider {
+    grid-column: 2 / span 2 !important;
+    font-size: 11.5px !important;
+}
+/* Pastilla-etiqueta: el input se alinea a la DERECHA de la celda para que
+   las cajas numéricas de la fila 1 y la 2 caigan una debajo de otra
+   (sin esto, "Alto" y "Rotación" tienen distinto ancho de texto y las
+   cajas no se alineaban en columna). */
+#topBar .ekko-ribbon-group[data-group="tamano"] .size-control-group .toolbar-number-label {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    width: 100% !important;
+    padding: 0 4px !important;
+    gap: 4px !important;
+    font-size: 11.5px !important;
+}
+#topBar .ekko-ribbon-group[data-group="tamano"] .size-control-group .toolbar-input-number {
+    width: 58px !important;
+    padding: 2px 4px !important;
+    font-size: 11.5px !important;
+}
+/* Fila 3: los tres botones llenan SU celda (mismo ancho que las cajas de
+   la fila de arriba) a 25px de altura, con el nombre visible. */
+#topBar .ekko-ribbon-group[data-group="tamano"] .size-control-group > button:not(.size-lock-btn) {
+    height: 25px !important;
+    padding: 2px 6px !important;
+    font-size: 11.5px !important;
+    justify-content: center !important;
+    width: 100% !important;
+    justify-self: stretch !important;
+}
+/* Candado: pastilla cuadrada 25×25 (su HTML trae ancho/alto en línea) con
+   icono de 17px; los dos estados —cerrado=proporción bloqueada, abierto=
+   libre— se distinguen a simple vista. */
+#topBar .ekko-ribbon-group[data-group="tamano"] .size-lock-btn {
+    width: 25px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    border-radius: 4px !important;
+    font-size: 11.5px !important;
+}
+#topBar .ekko-ribbon-group[data-group="tamano"] .size-lock-btn svg,
+#topBar .ekko-ribbon-group[data-group="tamano"] .size-lock-btn .ekko-ic {
+    width: 17px !important;
+    height: 17px !important;
+}
+/* Pastilla bloqueada (sin selección): padding 0 y outline en vez de borde,
+   para que la grilla mida lo mismo con y sin selección. */
+#topBar .ekko-ribbon-group-body > .size-control-group.ekko-locked {
+    padding: 0 !important;
+    border: none !important;
+    outline: 1px dashed var(--ekko-borde-bloqueado, #8a8f98);
+    outline-offset: -1px;
+}
+
 /* El envoltorio de un campo suelto (fuente, tamaño, curvatura…) es la
    pastilla. El renderer la gobierna como un botón más (data-fusion-btn). */
 .ekko-ribbon-campo {
