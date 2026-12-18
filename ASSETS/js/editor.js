@@ -1276,13 +1276,16 @@ function syncSizeLockButtons() {
     /* QUEJA 3 ("el candado no se abre"): el icono era SIEMPRE el mismo
        candado cerrado en los dos estados, así que el cliente veía un botón
        que no reaccionaba. Ahora el <use> cambia de símbolo: cerrado =
-       proporción bloqueada, abierto = proporción libre. La versión ?v=20
-       del sprite es la que trae ekko-candado-abierto (si no se sube, el
-       navegador sirve la copia cacheada en v=19 y el ícono sale vacío). */
+       proporción bloqueada, abierto = proporción libre. La versión ?v=21
+       del sprite es la que trae el ekko-candado-abierto con el arco
+       levantado (R29: "actualmente solo está candado cerrado" — el hueco
+       claro sobre la caja hace el estado abierto visible a simple vista;
+       si se sube un sprite viejo, el navegador sirve la copia cacheada y
+       el ícono sale vacío o quedaba el arco sutil). */
     const use = button.querySelector("svg.ekko-ic > use");
     if (use) {
       const icono = locked ? "ekko-candado" : "ekko-candado-abierto";
-      const href = `ASSETS/ui/ekko-icons.svg?v=20#${icono}`;
+      const href = `ASSETS/ui/ekko-icons.svg?v=21#${icono}`;
       if (use.getAttribute("href") !== href) use.setAttribute("href", href);
     }
     button.classList.toggle("active", locked);
