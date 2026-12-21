@@ -2697,6 +2697,53 @@ export function toggleItalic(item) {
     setFontAttribute(owner, "fontStyle", current === "italic" ? "normal" : "italic");
 }
 
+/* La linea del subrayado es GEOMETRIA, no un trazo.
+
+   Antes era un Path.Line con strokeWidth 2 / paper.view.zoom. Eso hacia
+   dos cosas malas a la vez: el grosor cambiaba cada vez que el cliente
+   hacia zoom, de modo que el SVG grabado no era determinista; y en el
+   laser un trazo es una linea de corte, no un subrayado grabado. El
+   grosor ademas era FIJO en 2 unidades, asi que un texto de 12 y otro
+   de 200 salian con el mismo rayado.
+
+   Ahora es un rectangulo relleno, con grosor y separacion
+   proporcionales al cuerpo.
+
+   R23 (reclamo del dueño 2026-11-19): la linea se apoyaba en
+   bounds.bottom, que en Paper.js trae el descenso COMPLETO (las colas
+   de g p q y). Con cuerpo 48 eso dejaba la linea a ~16px de la linea
+   base (33% del cuerpo) y el subrayado flotaba lejos del texto, nada
+   que ver con como subraya un editor de texto. Ahora se apoya en la
+   LINEA BASE (target.point.y en un PointText) con un aire chico y
+   proporcional al cuerpo: pegado al texto sin tocarlo, es lo que
+   el dueño espera.
+
+   R30: extrada de toggleUnderline para que transformCase (mayúsculas/
+   minúsculas/titular) pueda REHACER la linea sobre los bounds nuevos
+   sin duplicar la matemática ni apagar y prender el subrayado. */
+function pintarLineaSubrayado(group, target) {
+    if (!group || !target) return null;
+    const vieja = group.children && group.children.find(c => c.data?.isUnderlineLine);
+    if (vieja) vieja.remove();
+    const bounds = target.bounds;
+    const size = textFontSize(target) || 42;
+    const grosor = Math.max(0.4, size * 0.055);
+    const baseline = (target.className === "PointText"
+        && target.point && Number.isFinite(target.point.y))
+        ? target.point.y
+        : bounds.bottom - size * 0.30;
+    const top = baseline + size * 0.08;
+    const underlineLine = new paper.Path.Rectangle({
+        rectangle: new paper.Rectangle(bounds.left, top, bounds.width, grosor),
+        fillColor: target.fillColor || target.strokeColor || new paper.Color(0),
+        strokeColor: null,
+        strokeWidth: 0
+    });
+    underlineLine.data = { isUnderlineLine: true, isUnderlineGeometry: true };
+    group.addChild(underlineLine);
+    return underlineLine;
+}
+
 export function toggleUnderline(item) {
     /* Un grupo YA subrayado se quita antes de resolver el texto de adentro.
        Si se buscara primero el PointText hijo, el comando volveria a subrayar
@@ -2737,42 +2784,9 @@ export function toggleUnderline(item) {
             }
         }
     } else {
-        /* La linea del subrayado es GEOMETRIA, no un trazo.
-
-           Antes era un Path.Line con strokeWidth 2 / paper.view.zoom. Eso hacia
-           dos cosas malas a la vez: el grosor cambiaba cada vez que el cliente
-           hacia zoom, de modo que el SVG grabado no era determinista; y en el
-           laser un trazo es una linea de corte, no un subrayado grabado. El
-           grosor ademas era FIJO en 2 unidades, asi que un texto de 12 y otro
-           de 200 salian con el mismo rayado.
-
-           Ahora es un rectangulo relleno, con grosor y separacion
-           proporcionales al cuerpo.
-
-           R23 (reclamo del dueño 2026-11-19): la linea se apoyaba en
-           bounds.bottom, que en Paper.js trae el descenso COMPLETO (las colas
-           de g j p q y). Con cuerpo 48 eso dejaba la linea a ~16px de la linea
-           base (33% del cuerpo) y el subrayado flotaba lejos del texto, nada
-           que ver con como subraya un editor de texto. Ahora se apoya en la
-           LINEA BASE (target.point.y en un PointText) con un aire chico y
-           proporcional al cuerpo: pegado al texto sin tocarlo, que es lo que
-           el dueño espera. */
-        const bounds = target.bounds;
-        const size = textFontSize(target) || 42;
-        const grosor = Math.max(0.4, size * 0.055);
-        const baseline = (target.className === "PointText"
-            && target.point && Number.isFinite(target.point.y))
-            ? target.point.y
-            : bounds.bottom - size * 0.30;
-        const top = baseline + size * 0.08;
-        const underlineLine = new paper.Path.Rectangle({
-            rectangle: new paper.Rectangle(bounds.left, top, bounds.width, grosor),
-            fillColor: target.fillColor || target.strokeColor || new paper.Color(0),
-            strokeColor: null,
-            strokeWidth: 0
-        });
-        underlineLine.data = { isUnderlineLine: true, isUnderlineGeometry: true };
-
+        /* La linea del subrayado es GEOMETRIA, no un trazo: la dibuja
+           pintarLineaSubrayado (misma matemática R23 que usa transformCase
+           para rehacer la linea sobre los bounds nuevos). */
         const group = new paper.Group();
         group.data = { ...target.data, isUnderlinedGroup: true };
         const parent = target.parent;
@@ -2781,7 +2795,7 @@ export function toggleUnderline(item) {
             parent.insertChild(index, group);
         }
         group.addChild(target);
-        group.addChild(underlineLine);
+        pintarLineaSubrayado(group, target);
 
         if (window.selectedItem === item || window.selectedItem === target) {
             window.commitSelection?.(group, [group]);
@@ -2789,4 +2803,102 @@ export function toggleUnderline(item) {
         }
     }
     paper.view.update();
+}
+
+/* ================================================================== */
+/* R30 · CASE COMO EN WORD (fila 3 del hogar TIPOGRAFÍA)               */
+/* ================================================================== */
+
+/** Convierte el string al modo pedido. "titular" = cada palabra con
+    mayúscula inicial (respeta lo que ya va después de una apóstrofe). */
+function cambiarModoDeTexto(txt, modo) {
+    if (modo === "mayusculas") return txt.toUpperCase();
+    if (modo === "minusculas") return txt.toLowerCase();
+    if (modo === "titular") {
+        return txt.toLowerCase().replace(/(^|[\s\u2014\u2013\-—/·.,;:()¿¡"']+)(\p{L})/gu,
+            (m, sep, letra) => sep + letra.toUpperCase());
+    }
+    return txt;
+}
+
+/**
+ * Aplica MAYÚSCULAS / minúsculas / Cada Palabra Al Texto Seleccionado.
+ *
+ * Funciona en las 4 formas de texto que existen en el lienzo:
+ *   · PointText plano          -> se cambia .content
+ *   · grupo curvado            -> se cambia data.textString y se reconstruye
+ *   · grupo espaciado          -> igual (rebuild desde el string)
+ *   · grupo subrayado          -> se transforma el PointText de adentro y se
+ *                                 REHACE la linea sobre los bounds nuevos
+ *                                 (sin duplicar el subrayado)
+ *
+ * El cambio es UN SOLO paso de historial (saveHistory antes), como cualquier
+ * otro botón de la cinta.
+ */
+export function transformCase(item, modo) {
+    const owner = resolveTextTarget(item);
+    if (!owner || owner.data?.locked) return false;
+
+    const obtenerTexto = () => {
+        if (owner.className === "PointText") return String(owner.content ?? "");
+        if (owner.data?.textString != null) return String(owner.data.textString);
+        /* Grupo subrayado SIN textString (su data copia la del PointText):
+           el string vive en el hijo plano. */
+        const flat = owner.children?.find(c => c.className === "PointText");
+        return String(flat?.content ?? "");
+    };
+    const original = obtenerTexto();
+    const nuevo = cambiarModoDeTexto(original, modo);
+    if (nuevo === original) return false;   // ya estaba en ese modo: nada que hacer
+
+    if (typeof window.saveHistory === "function") window.saveHistory();
+
+    if (owner.className === "PointText") {
+        owner.content = nuevo;
+        /* Un PointText SUBRAYADO vive adentro de su grupo (según venga
+           resolveTextTarget): se repinta la linea sobre los bounds nuevos y
+           la caja de seleccion mide el GRUPO, igual que toggleUnderline. */
+        const grupo = owner.parent?.data?.isUnderlinedGroup ? owner.parent : null;
+        if (grupo) pintarLineaSubrayado(grupo, owner);
+        paper.view.update();
+        window.updateSelectionBox?.(grupo || owner);
+        return true;
+    }
+
+    owner.data.textString = nuevo;
+
+    if (owner.data?.isUnderlinedGroup) {
+        /* El texto de adentro cambia de tamaño (mayúsculas son más anchas):
+           primero se reconstruye el PointText y después se REHACE la linea
+           sobre los bounds nuevos, sin duplicarla. */
+        const flat = owner.children?.find(c => c.className === "PointText");
+        if (flat) flat.content = nuevo;
+        pintarLineaSubrayado(owner, flat || owner);
+        paper.view.update();
+        window.updateSelectionBox?.(owner);
+        return true;
+    }
+
+    if (owner.data?.isSpacedGroup || owner.data?.isCurvedGroup || owner.data?.curvature) {
+        /* Reconstruye desde data.textString, que ya lleva el string nuevo. */
+        const reconstruido = rebuildEKKOTextOwner(owner, {});
+        const aplicar = (final) => {
+            if (!final) return;
+            if (window.selectedItem === owner || window.selectedItem === final) {
+                window.commitSelection?.(final, [final]);
+            }
+            window.updateSelectionBox?.(final);
+            paper.view.update();
+        };
+        if (reconstruido && typeof reconstruido.then === "function") {
+            reconstruido.then(aplicar);
+        } else {
+            aplicar(reconstruido);
+        }
+        return true;
+    }
+
+    paper.view.update();
+    window.updateSelectionBox?.(owner);
+    return true;
 }
