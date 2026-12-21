@@ -46,8 +46,34 @@ import { notice } from "./ekkoNotice.js";
 function resolveTextTarget(item) {
     const owner = getPublicOwner(item) || item;
     if (!owner || owner.data?.locked) return null;
+    /* R31: el grupo subrayado es el owner PUBLICO (la caja de seleccion mide
+       el grupo entero: texto + linea), pero lo EDITABLE es el PointText de
+       adentro: ahi viven fontSize, fontWeight y fontStyle. Si se devolviera el
+       grupo, la negrita escribia una propiedad sobre un Group (sin efecto
+       visible) y el campo de tamano leeria data.fontSize, que el grupo no
+       tiene: los dos sintomas del reclamo del dueno 2026-12-20. */
+    if (owner.data?.isUnderlinedGroup) return textoEditableDe(owner);
     if (isTextOwner(owner)) return owner;
     return findTextTarget(owner);
+}
+
+/**
+ * El TEXTO EDITABLE dentro de un owner (R31).
+ *
+ * Un grupo subrayado envuelve UN texto y una linea que es GEOMETRIA hermana
+ * (ver pintarLineaSubrayado). El grupo manda en la seleccion; el texto manda
+ * en la tipografia. Si el cliente espacio el texto, adentro queda un grupo
+ * espaciado en vez de un PointText: tambien cuenta como texto editable.
+ *
+ * @returns {paper.Item|null} el texto de adentro, o null si el grupo no
+ *                            contiene ninguno (ahi el llamador no tiene nada
+ *                            que editar).
+ */
+function textoEditableDe(owner) {
+    if (!owner || !owner.data?.isUnderlinedGroup || !Array.isArray(owner.children)) return owner;
+    const texto = owner.children.find(c =>
+        c.className === "PointText" || c.data?.isSpacedGroup === true || c.data?.isCurvedGroup === true);
+    return texto || null;
 }
 
 /**
@@ -88,14 +114,57 @@ export function textFontSize(owner) {
  */
 function setFontAttribute(owner, key, value) {
     if (!owner) return;
+    /* R31: si el texto vive dentro de un grupo subrayado, la linea es
+       GEOMETRIA de bounds viejos (la negrita ensancha los glifos): se rehace
+       sobre el texto nuevo. Se captura el grupo ANTES de escribir porque un
+       rebuild puede reemplazar al owner. */
+    const grupoSubrayado = owner.parent?.data?.isUnderlinedGroup ? owner.parent : null;
     if (!isGroupedText(owner)) {
         owner[key] = value;
+        if (grupoSubrayado) repintarLineaDelGrupo(grupoSubrayado);
         paper.view.update();
         return;
     }
     owner.data = { ...(owner.data || {}), [key]: value };
     window.rebuildEKKOTextOwner?.(owner);
+    if (grupoSubrayado) repintarLineaDelGrupo(grupoSubrayado);
     paper.view.update();
+}
+
+/**
+ * R31: rehace la linea del subrayado sobre el texto que hoy tiene el grupo.
+ *
+ * La linea nace una vez (toggleUnderline) y es un rectangulo con los bounds
+ * del texto de ese momento. Cualquier cambio de tipografia posterior
+ * (negrita, cursiva, cuerpo, fuente, espaciado) mueve esos bounds y deja la
+ * linea corta o corrida: sin este repintado el boton "funciona" pero el
+ * subrayado ya no llega hasta el final de la palabra.
+ *
+ * @param {paper.Item} grupo  el grupo subrayado (o el texto de adentro)
+ * @returns {paper.Item|null} la linea nueva, o null si no hay subrayado
+ */
+function repintarLineaDelGrupo(grupo) {
+    if (!grupo || !grupo.data?.isUnderlinedGroup) return null;
+    const texto = textoEditableDe(grupo) || grupo;
+    const linea = pintarLineaSubrayado(grupo, texto);
+    if (linea) {
+        paper.view.update();
+        /* La caja de seleccion mide el grupo: se vuelve a dibujar sobre los
+           bounds nuevos (mismo camino que transformCase). */
+        window.updateSelectionBox?.(grupo);
+    }
+    return linea;
+}
+
+/**
+ * R31: entrada para los modulos que no pueden importar este (rotationController
+ * baja por fusionController y un import cruzado abriria un ciclo). Se registra
+ * en window junto a EKKO_TEXT_IS_OWNER.
+ */
+function repintarSubrayadoDe(item) {
+    const grupo = item?.parent?.data?.isUnderlinedGroup ? item.parent
+        : (item?.data?.isUnderlinedGroup ? item : null);
+    return grupo ? repintarLineaDelGrupo(grupo) : null;
 }
 
 /**
@@ -347,12 +416,16 @@ if (typeof window !== "undefined") {
     window.applyObjectSpacing = applyObjectSpacing;
     window.EKKO_TEXT_IS_OWNER = isTextOwner;
     window.EKKO_TEXT_FONT_SIZE = textFontSize;
+    /* R31: repintado de la linea del subrayado. rotationController y
+       contextualMenu no pueden importar este modulo (ciclo con
+       fusionController), asi que bajan por aca, igual que con isTextOwner. */
+    window.EKKO_TEXT_REPAINT_UNDERLINE = repintarSubrayadoDe;
     window.toggleRotateLetters = toggleRotateLetters;
     window.editGroupText = editGroupText;
     /* Sello de version del modulo de texto. Si en la consola del cliente este
        valor no coincide con el del paquete entregado, esta probando codigo
        viejo (cache o Vercel sin actualizar). Se actualiza en cada entrega. */
-    window.EKKO_TEXT_BUILD = "20261026-escala-sin-salto";    /* Superficie del tirador de curvatura. selection.js la consulta en vez de
+    window.EKKO_TEXT_BUILD = "20261221-r31-subrayado-tipografia";    /* Superficie del tirador de curvatura. selection.js la consulta en vez de
        mantener su propia logica de arrastre: asi el unico dueno de "como se
        curva un texto" es este modulo. */
     window.EKKO_TEXT_BEND = {
@@ -1935,14 +2008,22 @@ export function applyTextSpacing(item, hspace, opts = {}) {
         }
         target.remove();
 
+        /* R31: si el texto estaba subrayado, la linea quedo con los bounds del
+           PointText que acaba de salir (las letras espaciadas miden otro
+           ancho): se rehace sobre el grupo nuevo. */
+        repintarSubrayadoDe(spacedGroup);
+
         if (window.selectedItem === item || window.selectedItem === target) {
             /* Ver la nota de applyTextCurve: la lista va explicita. Pasar
                window.selectedItems dejaba la seleccion apuntando al PointText
                recien eliminado. */
             /* Modo antes del commit (mismo motivo que en applyTextCurve). */
             transferCurveMode(target, spacedGroup);
-            window.commitSelection?.(spacedGroup, [spacedGroup]);
-            window.updateSelectionBox(spacedGroup);
+            /* R31: con subrayado la seleccion sigue siendo el GRUPO, que es el
+               owner publico y el que mide texto + linea en la caja. */
+            const final = spacedGroup.parent?.data?.isUnderlinedGroup ? spacedGroup.parent : spacedGroup;
+            window.commitSelection?.(final, [final]);
+            window.updateSelectionBox(final);
         }
     }
     paper.view.update();
@@ -2224,6 +2305,11 @@ function flattenGlyphContours(node, out = []) {
 function findTextTarget(item) {
     const owner = getPublicOwner(item);
     if (!owner || isMockupOrMask(owner)) return null;
+    /* R31: el texto de un grupo subrayado NO es "publico" (el wrapper de
+       contencion publica al grupo, y getPublicOwner del PointText interno da
+       null), asi que el barrido de hijos de abajo lo salteaba y soldar no
+       encontraba el texto donde el cliente lo ve. */
+    if (owner.data?.isUnderlinedGroup) return textoEditableDe(owner);
     if (owner instanceof paper.PointText || owner.data?.isCurvedGroup || owner.data?.isSpacedGroup) return owner;
     if (owner.children) {
         for (const child of owner.children) {
