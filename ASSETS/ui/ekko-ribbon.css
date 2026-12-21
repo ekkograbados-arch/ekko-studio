@@ -391,6 +391,170 @@
     outline-offset: -1px;
 }
 
+/* -----------------------------------------------------------------------
+   R30 · HOGAR TIPOGRAFÍA EN 3 FILAS (pedido del dueño 18/12: "debería
+   estar la fuente y el tamaño en una fila, debajo negrita/cursiva/
+   subrayado, y en una 3ª fila la opción como en Word de mayúsculas,
+   minúsculas o cada palabra con mayúscula inicial… todos los botones en
+   proporción del ancho del hogar, sin importar si son 3 o 2 botones por
+   fila, texto e icono, caja numérica o barra: siempre el mismo concepto").
+
+     fila 1 │ Fuente (2 columnas)         │ Tamaño │
+     fila 2 │ Negrita   │ Cursiva │ Subrayado          ← nombre visible
+     fila 3 │ MAYÚSCULAS│ minúsculas │ Cada Palabra    ← case nuevo R30
+
+   GRILLA DE 3 COLUMNAS IGUALES (1fr): cada celda mide exactamente 1/3
+   del ancho del hogar (Fuente, por necesitar el doble para el nombre de
+   la tipografía, ocupa 2/3). Es el mismo concepto TAMAÑO de R29 —
+   proporcionalidad, no anchos fijos — aplicado a 2 o 3 botones por fila,
+   texto+icono o caja numérica: la celda SIEMPRE es 1/3 del hogar. Tamaño
+   cae en la 3ª columna, alineada con Subrayado y Cada Palabra.
+
+   SI EL NOMBRE NO ENTRA: se corta con puntos suspensivos y el `title`
+   (comentario en gris al pasar el mouse) aclara el objetivo de cada
+   botón — el pedido exacto: "podrían ser iconos y que el comentario en
+   gris aclare el objetivo… por si no entra en el ancho del hogar".
+
+   Vence (especificidad #topBar + !important; las reglas base siguen
+   valiendo para el resto de la cinta, y este bloque es auto-suficiente
+   cuando ekko-r26.css no carga — en el servidor del dueño esa hoja
+   responde 404, medido en R29):
+     · ekko-r26.css:143  P2  el cuerpo es flex-direction: row
+     · ekko-r26.css:178  P5  B/I/U/Weld miden 25px fijos
+     · ekko-ribbon.css:112   el cuerpo es flex columna wrap
+     · ekko-ribbon.css:208   botones width:auto / padding 8 / gap 7
+   ----------------------------------------------------------------------- */
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-group-body {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-auto-rows: minmax(0, auto) !important;
+    gap: 4px 6px !important;
+    align-content: center !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    /* Por si la hoja R26 no cargue: el display grid ya gobierna, pero el
+       flex heredado no debe dejar rastro en el cálculo. */
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow: visible !important;
+}
+/* --- FILA 1 · las dos celdas de campo (pastilla llena su celda) ------- */
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-campo {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 25px !important;
+    padding: 0 6px !important;
+    gap: 4px !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+    font-size: 11.5px !important;
+}
+/* Fuente ocupa las DOS primeras columnas: el nombre de la tipografía
+   (p. ej. "Comic Sans MS") necesita el doble que el resto de las celdas. */
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-campo[data-fusion-btn="campoFuente"] {
+    grid-column: span 2 !important;
+}
+/* Etiqueta estática "Fuente" (izquierda de la celda, simétrica con
+   "Tamaño"): texto plano, SIN pastilla propia — la pastilla es la celda. */
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-campo > .ekko-campo-etiqueta {
+    flex: none !important;
+    white-space: nowrap !important;
+    font-size: 11.5px !important;
+    color: var(--ekko-text-dark, #1b1e24);
+}
+/* El selector de fuentes queda COMO UN SOLO control dentro de la celda:
+   trigger aplana (sin fondo/borde propio — la celda ya es la pastilla) y
+   el nombre se corta con "…" si no entra. La lista sigue mudándose a
+   document.body al abrirse (contextualMenu.js:431), así que nunca la
+   corta este overflow. */
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-campo .custom-font-dropdown {
+    display: flex !important;
+    align-items: center !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 25px !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+}
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-campo .selected-font-trigger {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 25px !important;
+    padding: 0 2px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    font-size: 11.5px !important;
+    text-align: left !important;
+    overflow: hidden !important;
+}
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-campo .selected-font-trigger span {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+/* Tamaño · la etiqueta ES la celda entera: texto a la izquierda, caja
+   numérica a la derecha (space-between) — misma pastilla-etiqueta que
+   Alto/Ancho del hogar TAMAÑO. El :has(input) la distingue de la
+   etiqueta estática "Fuente", que es solo texto. */
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-campo > .toolbar-number-label:has(input) {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    /* 25px EXACTOS = alto de la celda: si quedaba "auto" (20px, la altura
+       del input), la auditoría marcaba "ALTURAS DENTRO de texto: 25/20"
+       porque cuenta la etiqueta como nodo del hogar. Con 25px la etiqueta
+       y la celda miden lo mismo y el input sigue centrado. */
+    height: 25px !important;
+    padding: 0 !important;
+    gap: 4px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+}
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-campo .toolbar-input-number {
+    flex: none !important;
+    width: 52px !important;
+    min-width: 0 !important;
+    height: 20px !important;
+    padding: 2px 4px !important;
+    font-size: 11.5px !important;
+}
+/* --- FILAS 2 y 3 · botones proporcionales (1/3 del hogar cada uno) ---- */
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-group-body > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 25px !important;
+    padding: 2px 4px !important;
+    gap: 5px !important;
+    justify-content: center !important;
+    align-self: center !important;
+    justify-self: stretch !important;
+    font-size: 11.5px !important;
+    border-radius: 4px !important;
+    overflow: hidden !important;
+}
+/* El nombre visible (Negrita, MAYÚSCULAS…) se corta con "…" si la celda
+   no le alcanza; el title en el HTML queda como comentario en gris. */
+#topBar .ekko-ribbon-group[data-group="texto"] .ekko-ribbon-group-body > button .ekko-btn-txt {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
 /* El envoltorio de un campo suelto (fuente, tamaño, curvatura…) es la
    pastilla. El renderer la gobierna como un botón más (data-fusion-btn). */
 .ekko-ribbon-campo {
