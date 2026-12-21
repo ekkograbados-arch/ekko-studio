@@ -11,7 +11,7 @@ Saneado conforme a la Ley del Efecto Rebote para desactivar dobles bindings en e
 y unificar IDs interactivos en inglés (convención del panel).
 ========================================================================= */
 
-import { toggleBold, toggleItalic, toggleUnderline, weldText, applyTextCurve, applyTextSpacing, applyObjectSpacing, loadDynamicFonts, textFontSize, isTextOwner } from "./textToolbar.js";
+import { toggleBold, toggleItalic, toggleUnderline, transformCase, weldText, applyTextCurve, applyTextSpacing, applyObjectSpacing, loadDynamicFonts, textFontSize, isTextOwner } from "./textToolbar.js";
 import { scaleImage, bringImageForward, sendImageBackward, bringImageToFront, sendImageToBack } from "./imageToolbar.js";
 import { enterNodeEditMode, exitNodeEditMode } from "./nodeEditor.js";
 import { dispatchUngroup, dispatchVectorDecomposition, canDecomposeVector } from "./ungroupRoutes.js";
@@ -873,6 +873,20 @@ export function initContextualMenu() {
 
     setClick('btnCtxUnderline', () => {
         if (window.selectedItem) toggleUnderline(window.selectedItem);
+    });
+
+    /* R30 · CASE COMO EN WORD (fila 3 del hogar TIPOGRAFÍA): mayúsculas,
+       minúsculas y cada palabra con mayúscula inicial. El cambio se aplica
+       al texto PLANO, curvado, espaciado o subrayado — transformCase sabe
+       reconstruir cada forma (ver textToolbar). */
+    setClick('btnCtxCaseUpper', () => {
+        if (window.selectedItem) transformCase(window.selectedItem, "mayusculas");
+    });
+    setClick('btnCtxCaseLower', () => {
+        if (window.selectedItem) transformCase(window.selectedItem, "minusculas");
+    });
+    setClick('btnCtxCaseTitle', () => {
+        if (window.selectedItem) transformCase(window.selectedItem, "titular");
     });
 
     setClick('btnCtxWeld', () => {
