@@ -184,7 +184,13 @@ export function getPublicOwners(items, visited = new Set()) {
       /* Texto curvado/espaciado es UNA pieza de texto: sin este flag, el
          colector descendia a los paths de cada letra y un clic seleccionaba
          una sola letra (el "texto se vectorizo"). */
-      data.isCurvedGroup === true || data.isSpacedGroup === true;
+      data.isCurvedGroup === true || data.isSpacedGroup === true ||
+      /* R31: un texto subrayado TAMBIEN es una pieza (texto + linea). Sin este
+         flag el colector descendia al PointText interno, getPublicOwner de ese
+         hijo daba NULL (el wrapper publica al GRUPO, no al texto) y el clic
+         sobre la palabra terminaba en la lista vacia de
+         normalizeSelectionOwners: DESELECCIONABA en vez de seleccionar. */
+      data.isUnderlinedGroup === true;
     // A regular imported/user group is a selection/transform container, not a
     // closed vector owner. Marquee and geometry consumers must descend to its
     // public children instead of collapsing the result to the group.
