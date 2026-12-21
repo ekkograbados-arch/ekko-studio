@@ -338,7 +338,11 @@ export const BUTTONS = Object.freeze([
   },
   {
     tool: null,
-    legacy: ["ctxBold", "ctxItalic", "ctxUnderline"],
+    /* R30: los tres de case (AA/aa/Aa) se agregan a la MISMA regla que
+       Negrita/Cursiva/Subrayado — se ven cuando hay un único texto
+       seleccionado, igual que sus hermanos de la fila 2. */
+    legacy: ["ctxBold", "ctxItalic", "ctxUnderline",
+             "ctxCaseUpper", "ctxCaseLower", "ctxCaseTitle"],
     family: FAMILY.H,
     group: "texto",
     rule: snap => {
