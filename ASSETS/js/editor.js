@@ -1285,7 +1285,7 @@ function syncSizeLockButtons() {
     const use = button.querySelector("svg.ekko-ic > use");
     if (use) {
       const icono = locked ? "ekko-candado" : "ekko-candado-abierto";
-      const href = `ASSETS/ui/ekko-icons.svg?v=21#${icono}`;
+      const href = `ASSETS/ui/ekko-icons.svg?v=22#${icono}`;
       if (use.getAttribute("href") !== href) use.setAttribute("href", href);
     }
     button.classList.toggle("active", locked);
