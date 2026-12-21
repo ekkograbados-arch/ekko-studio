@@ -41,16 +41,42 @@ function isTextOwner(item) {
   return item.className === "PointText";
 }
 
+/* =========================================================================
+   R31 · GRUPO SUBRAYADO (reclamo del dueño 2026-12-20: "en el cuadro
+   numerico no aparece ningun numero")
+   ---------------------------------------------------------------------------
+   Un texto subrayado se selecciona como GRUPO (texto + linea), y ese grupo es
+   el owner publico. El cuerpo NO esta en data.fontSize del grupo: vive en el
+   PointText de adentro. El predicado canonico de textToolbar lo trata como
+   grupo (y bien: el tambien decide el MODO CURVA, y curvar un subrayado
+   romperia la linea), asi que para el tamano se resuelve aparte, sin tocarlo.
+   ========================================================================= */
+function textoDe(owner) {
+  if (owner && owner.data?.isUnderlinedGroup && Array.isArray(owner.children)) {
+    const texto = owner.children.find(c =>
+      c.className === "PointText" || c.data?.isSpacedGroup === true || c.data?.isCurvedGroup === true);
+    if (texto) return texto;
+  }
+  return owner;
+}
+function esDuenoDeTamano(item) {
+  return !!item && (isTextOwner(item) || item.data?.isUnderlinedGroup === true);
+}
+
 /**
  * Cuerpo del texto en unidades de lienzo, venga de la representacion que
  * venga. Devuelve null cuando el owner no es texto, para que el llamador no
  * tenga que distinguir "no hay texto" de "el texto mide cero".
  */
 function readFontSize(owner) {
-  if (!isTextOwner(owner)) return null;
-  const base = owner.className === "PointText" && Number(owner.fontSize) > 0
-    ? Number(owner.fontSize)
-    : Number((owner.data || {}).fontSize);
+  if (!esDuenoDeTamano(owner)) return null;
+  /* R31: con grupo subrayado el cuerpo vive en el PointText de adentro (el
+     grupo no guarda data.fontSize). La ESCALA, en cambio, se sigue leyendo
+     del owner: el grupo es el que se agrando con los tiradores. */
+  const texto = textoDe(owner);
+  const base = texto.className === "PointText" && Number(texto.fontSize) > 0
+    ? Number(texto.fontSize)
+    : Number((texto.data || {}).fontSize);
   if (!(Number.isFinite(base) && base > 0)) return null;
   /* El tamano VISIBLE es base x escala de la matriz: al escalar con tiradores
      la matriz crece y fontSize queda en su valor base mientras no se hornee.
@@ -203,8 +229,10 @@ export const rotationController = {
     /* Cualquier representacion de texto cuenta, no solo PointText. Con texto
        curvado o espaciado el find anterior no encontraba nada, asi que el campo
        de tamano quedaba con el valor viejo y el atributo de la barra superior
-       decia que no habia texto. */
-    const textOwner = owners.find(isTextOwner) || null;
+       decia que no habia texto. R31: el grupo subrayado tambien cuenta (su
+       cuerpo vive en el PointText de adentro); sin esto el campo salia VACIO
+       justo en el caso del reclamo del dueño. */
+    const textOwner = owners.find(esDuenoDeTamano) || null;
     const size = textOwner ? readFontSize(textOwner) : null;
     if (size) syncFontSizeInputs(size);
     else FONT_SIZE_IDS.forEach(id => { const input = document.getElementById(id); if (input) input.value = ""; });
@@ -253,7 +281,7 @@ export const rotationController = {
     /* Las TRES representaciones, no solo PointText. Antes el filtro
        `item?.className === "PointText"` descartaba los grupos curvos y
        espaciados, con lo cual el campo de tamano no tenia efecto sobre ellos. */
-    const targets = selected().map(owner).filter(isTextOwner);
+    const targets = selected().map(owner).filter(esDuenoDeTamano).map(textoDe);
     if (!targets.length) return;
     window.beginHistoryTransaction?.("text-size");
     targets.forEach(item => {
@@ -271,6 +299,10 @@ export const rotationController = {
       if (item.className === "PointText") return;
       window.rebuildEKKOTextOwner?.(item);
     });
+    /* R31: la linea del subrayado es GEOMETRIA con los bounds del texto
+       anterior: al cambiar el cuerpo hay que rehacerla (repintado registrado
+       por textToolbar en window por el ciclo de imports). */
+    targets.forEach(item => { try { window.EKKO_TEXT_REPAINT_UNDERLINE?.(item); } catch (_) {} });
     syncFontSizeInputs(size);
     window.paper?.view?.update?.();
     notifyTransformObservers({ type: "text-size", size });
