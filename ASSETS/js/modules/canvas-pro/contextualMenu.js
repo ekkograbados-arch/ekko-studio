@@ -345,13 +345,26 @@ function applyFontFamily(item, family) {
     const target = item.data?.clipGroup ? getPublicOwner(item) : item;
     if (!target) return;
 
-    if (isPointText(target)) {
-        target.fontFamily = family;
+    /* R31: un grupo subrayado publica al GRUPO (es el owner de la caja de
+       seleccion), pero la fuente vive en el PointText de adentro: la linea es
+       geometria hermana, no texto. */
+    const texto = target.data?.isUnderlinedGroup
+        ? (target.children?.find(c =>
+            c.className === "PointText" || c.data?.isSpacedGroup === true || c.data?.isCurvedGroup === true) || null)
+        : target;
+    if (!texto) return;
+
+    if (isPointText(texto)) {
+        texto.fontFamily = family;
+        /* R31: al cambiar la fuente cambian los bounds y la linea del
+           subrayado queda con el ancho viejo: se rehace (en el .then tambien,
+           porque los glifos se re-miden cuando la fuente termina de cargar). */
+        const repintar = () => { window.EKKO_TEXT_REPAINT_UNDERLINE?.(texto); paper.view.update(); };
         try {
             const ready = document.fonts?.load?.(`16px "${family}"`);
-            if (ready?.then) ready.then(() => paper.view.update()).catch(() => {});
+            if (ready?.then) ready.then(repintar).catch(() => {});
         } catch (e) {}
-        paper.view.update();
+        repintar();
         return;
     }
 
@@ -362,9 +375,10 @@ function applyFontFamily(item, family) {
        que cambiar la fuente de un texto curvado no hacia absolutamente nada
        y el desplegable de fuentes seguia mostrando la fuente nueva mientras el
        texto se quedaba con la vieja. */
-    if (target.data?.isCurvedGroup === true || target.data?.isSpacedGroup === true) {
-        target.data = { ...(target.data || {}), fontFamily: family };
-        window.rebuildEKKOTextOwner?.(target);
+    if (texto.data?.isCurvedGroup === true || texto.data?.isSpacedGroup === true) {
+        texto.data = { ...(texto.data || {}), fontFamily: family };
+        window.rebuildEKKOTextOwner?.(texto);
+        window.EKKO_TEXT_REPAINT_UNDERLINE?.(texto);
         paper.view.update();
     }
 }
