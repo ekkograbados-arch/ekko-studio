@@ -88,7 +88,14 @@ const ORDEN_HOGARES = {
                  '[data-fusion-btn="booleanIntersect"]', '[data-fusion-btn="booleanDifference"]'],
   texto:        ['[data-fusion-btn="campoFuente"]', '[data-fusion-btn="campoTamanoFuente"]',
                  '[data-fusion-btn="ctxBold"]', '[data-fusion-btn="ctxItalic"]',
-                 '[data-fusion-btn="ctxUnderline"]'],
+                 '[data-fusion-btn="ctxUnderline"]',
+                 /* R30: los tres de case van DESPUÉS de Subrayado para que
+                    la grilla de 3 filas caiga en el orden pedido — sin
+                    listarlo acá, los botones nuevos quedaban como "otros"
+                    y este bucle los dejaba PRIMERO (fila case arriba de
+                    Fuente/Tamaño, medido en runtime). */
+                 '[data-fusion-btn="ctxCaseUpper"]', '[data-fusion-btn="ctxCaseLower"]',
+                 '[data-fusion-btn="ctxCaseTitle"]'],
   curvar:       ['[data-fusion-btn="curvar"]', '[data-fusion-btn="espaciar"]']
 };
 
@@ -266,8 +273,10 @@ function etiquetaVisible(btn, texto) {
    del navegador; si el sprite se actualizó (candado, rotar…), el cliente
    seguía viendo el VIEJO y los íconos nuevos salían vacíos. La versión se
    sube a mano cuando cambie el sprite. R29: v=21 — ekko-candado-abierto
-   con el arco levantado (hueco claro) para que se vea el estado libre. */
-const SPRITE_V = "ASSETS/ui/ekko-icons.svg?v=21#";
+   con el arco levantado (hueco claro) para que se vea el estado libre.
+   R30: v=22 — 3 símbolos nuevos de CASE (ekko-mayusculas/minusculas/
+   titular, texto AA/aa/Aa) para la fila 3 del hogar TIPOGRAFÍA. */
+const SPRITE_V = "ASSETS/ui/ekko-icons.svg?v=22#";
 
 function adoptar() {
   if (!layout) return;
@@ -328,15 +337,56 @@ function adoptar() {
   };
   const fuente = document.getElementById("ctxFontSelector");
   if (fuente) envolver(fuente, "campoFuenteNativo"); // queda donde está: es display:none
-  /* El SELECTOR REAL de fuente es el dropdown custom (trigger + lista); sin
-     adoptarlo, el hogar TIPOGRAFÍA quedaba con una caja invisible y sin
-     manera de elegir tipografía (reclamo R19-3). La lista se ancla al body
-     al abrirse (contextualMenu.js), así que sobrevive al traslado. */
+  /* R19-3: el selector REAL de fuente es el dropdown custom (trigger +
+     lista); sin adoptarlo, el hogar TIPOGRAFÍA quedaba con una caja
+     invisible y sin manera de elegir tipografía. La lista se ancla al body
+     al abrirse (contextualMenu.js:431), así que sobrevive al traslado.
+
+     R30 · TERCER DESTINO: cascadeToolbar (cajaCamposDeTexto) puede subir
+     el dropdown a #ekkoCamposTexto ANTES de que la cinta lo adopte; sin
+     este fallback la celda Fuente no aparecía en el hogar. Se busca en los
+     tres hogares posibles — el que lo tenga, lo suelta a la cinta. */
   const fuenteDropdown = document.querySelector("#ctxTextControls .custom-font-dropdown") ||
-                         document.querySelector("#contextual-toolbar .custom-font-dropdown");
-  if (fuenteDropdown) mover(envolver(fuenteDropdown, "campoFuente"), "texto");
+                         document.querySelector("#contextual-toolbar .custom-font-dropdown") ||
+                         document.querySelector("#ekkoCamposTexto .custom-font-dropdown");
+  if (fuenteDropdown) {
+    const campo = envolver(fuenteDropdown, "campoFuente");
+    mover(campo, "texto");
+    /* R30: etiqueta estática "Fuente" a la izquierda de la celda — misma
+       pastilla-etiqueta que "Tamaño", para que la fila 1 lea simétrica
+       [Fuente | nombre▾] [Tamaño | caja]. El nombre real de la tipografía
+       lo pinta el trigger (.selected-font-trigger span) al seleccionar
+       texto (contextualMenu.js:1249). IDEMPOTENTE: sync() corre en cada
+       render, la etiqueta se crea solo si aún no está. */
+    if (!campo.querySelector(":scope > .ekko-campo-etiqueta")) {
+      const lblFuente = document.createElement("span");
+      lblFuente.className = "ekko-campo-etiqueta";
+      lblFuente.textContent = "Fuente";
+      campo.insertBefore(lblFuente, fuenteDropdown);
+    }
+  }
   const tamFuente = document.getElementById("ctxFontSize");
-  if (tamFuente) mover(envolver(tamFuente, "campoTamanoFuente"), "texto");
+  if (tamFuente) {
+    /* R30: misma pastilla-etiqueta que Alto/Ancho del hogar TAMAÑO —
+       "Tamaño" a la izquierda de la celda y la caja a la derecha
+       (space-between), para que el concepto sea el mismo en todos los
+       hogares: texto + caja numérica en la misma celda.
+
+       IDEMPOTENTE (sync() corre en CADA render del renderer): primero se
+       pregunta si el input ya está dentro de la etiqueta; recién ahí se
+       crea. Sin esta guarda, la segunda pasada envolvía el label de nuevo
+       y la celda salía anidada dos veces. */
+    let lbl = tamFuente.parentElement;
+    if (!lbl || !lbl.classList.contains("toolbar-number-label")) {
+      lbl = document.createElement("label");
+      lbl.className = "toolbar-number-label";
+      lbl.title = "Tamaño de fuente en puntos";
+      lbl.textContent = "Tamaño";
+      tamFuente.replaceWith(lbl);
+      lbl.appendChild(tamFuente);
+    }
+    mover(envolver(lbl, "campoTamanoFuente"), "texto");
+  }
   /* --- 3. VOLTEAR H/V (desde #ctxImageControls) y nodos ------------- */
   ["btnCtxFlipH", "btnCtxFlipV"].forEach(id => {
     const b = document.getElementById(id);
@@ -355,7 +405,15 @@ function adoptar() {
     const b = document.getElementById(id);
     if (b && b.parentElement && b.parentElement.closest("#contextual-toolbar")) mover(b, "vector");
   });
-  ["btnCtxBold", "btnCtxItalic", "btnCtxUnderline", "btnCtxWeld", "btnCtxRotateLetters"].forEach(id => {
+  /* R30 · HOGAR TIPOGRAFÍA EN 3 FILAS (pedido del dueño 18/12):
+       fila 1 │ Fuente (2 columnas) │ Tamaño │
+       fila 2 │ Negrita │ Cursiva │ Subrayado      ← con NOMBRE visible
+       fila 3 │ AA │ aa │ Aa  (case como en Word)
+     El orden del array ES el orden de la grilla: los botones de case van
+     DESPUÉS de Subrayado para que la fila 3 quede al fondo. */
+  ["btnCtxBold", "btnCtxItalic", "btnCtxUnderline",
+   "btnCtxCaseUpper", "btnCtxCaseLower", "btnCtxCaseTitle",
+   "btnCtxWeld", "btnCtxRotateLetters"].forEach(id => {
     const b = document.getElementById(id);
     if (!b) return;
     const swapIcono = SWAP_ICONOS[id];
@@ -364,6 +422,17 @@ function adoptar() {
     if (b.parentElement && b.parentElement.closest("#contextual-toolbar")) {
       mover(b, id === "btnCtxWeld" ? "trazar" : "texto");
     }
+    /* Nombre visible en la fila 2 (mismo concepto que Agrandar/Achicar). */
+    if (id === "btnCtxBold") etiquetaVisible(b, "Negrita");
+    if (id === "btnCtxItalic") etiquetaVisible(b, "Cursiva");
+    if (id === "btnCtxUnderline") etiquetaVisible(b, "Subrayado");
+    /* R30 · fila 3 CASE estilo Word: cada etiqueta se escribe EN EL CASO que
+       produce (MAYÚSCULAS pasa el texto a mayúsculas, minúsculas a
+       minúsculas, Cada Palabra a título). El comentario completo va en el
+       title (gris, al pasar el mouse) por si el nombre no entra. */
+    if (id === "btnCtxCaseUpper") etiquetaVisible(b, "MAYÚSCULAS");
+    if (id === "btnCtxCaseLower") etiquetaVisible(b, "minúsculas");
+    if (id === "btnCtxCaseTitle") etiquetaVisible(b, "Cada Palabra");
   });
 
   /* --- 4. BANDA RESERVORIO (#pro-layout-toolbar) -------------------- */
