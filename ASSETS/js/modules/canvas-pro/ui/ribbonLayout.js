@@ -96,7 +96,10 @@ const ORDEN_HOGARES = {
                     Fuente/Tamaño, medido en runtime). */
                  '[data-fusion-btn="ctxCaseUpper"]', '[data-fusion-btn="ctxCaseLower"]',
                  '[data-fusion-btn="ctxCaseTitle"]'],
-  curvar:       ['[data-fusion-btn="curvar"]', '[data-fusion-btn="espaciar"]']
+  /* R33 · P3: el orden ES la fila (nombre → barra → caja). Los selectores
+     apuntan a las FILAS, no a los botones: los botones ahora viven
+     adentro de la fila y ":scope >" ya no los veria. */
+  curvar:       ['[data-ekko-fila="curvar"]', '[data-ekko-fila="espaciar"]']
 };
 
 /* Icono dos-tonos del sprite para reemplazar el <i> de FontAwesome en los
@@ -161,9 +164,54 @@ function asegurarParkingTexto() {
 }
 
 function aparcarNodoPanelTexto(node) {
-  if (!node || node.closest("#ekkoParamSurface") || node.closest("#contextual-toolbar")) return;
+  /* R33 · P3: si el nodo ya vive DENTRO de la cinta (fila del hogar
+     Curvar y espaciar), no se lo puede llevar al parking: ahi esta su
+     lugar visible. Solo se aparca lo que este suelto en el panel de
+     seleccion o en la superficie de parametros. */
+  if (!node || node.closest("#ekkoParamSurface") || node.closest("#contextual-toolbar") || node.closest("#topBar")) return;
   const parking = asegurarParkingTexto();
   if (node.parentElement !== parking) parking.appendChild(node);
+}
+
+/* ------------------------------------------------------------------ */
+/* R33 · P3 — FILAS DEL HOGAR "Curvar y espaciar"                      */
+/* Cada nombre lleva su CAJA NUMERICA + su BARRA DESLIZABLE a la vista, */
+/* sin tener que clicar nada (pedido literal del dueño). Los nodos son   */
+/* los MISMOS del panel de parametros: si la banda no puede mostrarlos   */
+/* (modo compacto), el clic en Curvar/Espaciar abre el hogar DERECHO con */
+/* estos mismos nodos y, al cerrar, commandParameters los devuelve a su  */
+/* fila (registra el origen al montar).                                 */
+/* ------------------------------------------------------------------ */
+const FILAS_CURVAR = [
+  { fila: "curvar",   boton: "btnTopTextCurve",
+    nodos: ["ctxTextCurvature", "ctxCurveRadius", "btnCtxRotateLetters"] },
+  { fila: "espaciar", boton: "btnTopTextSpacing",
+    nodos: ["ctxTextSpacingSlider", "ctxTextSpacing"] }
+];
+
+function armarFilasCurvar() {
+  const home = layout && layout.groups.get("curvar");
+  if (!home || !home.body || !home.el.isConnected) return;
+  FILAS_CURVAR.forEach(def => {
+    let fila = home.body.querySelector(':scope > [data-ekko-fila="' + def.fila + '"]');
+    if (!fila) {
+      fila = document.createElement("div");
+      fila.className = "ekko-curvar-fila";
+      fila.dataset.ekkoFila = def.fila;
+      home.body.appendChild(fila);
+    }
+    const meter = id => {
+      const nodo = document.getElementById(id);
+      if (!nodo || nodo.parentElement === fila) return;
+      /* La CAJA numerica vive dentro de su <label> ("Radio ..."): se mueve
+         la pastilla entera; el input suelto romperia la etiqueta. */
+      const pastilla = (nodo.tagName === "INPUT" && nodo.closest("label.toolbar-number-label"))
+        ? nodo.closest("label") : nodo;
+      if (pastilla.parentElement !== fila) fila.appendChild(pastilla);
+    };
+    meter(def.boton);
+    def.nodos.forEach(meter);
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -283,6 +331,10 @@ function adoptar() {
   const g = key => layout.groups.get(key);
 
   NODOS_PANEL_TEXTO.forEach(id => aparcarNodoPanelTexto(document.getElementById(id)));
+  /* R33 · P3: filas [nombre | barra | caja] del hogar Curvar y espaciar.
+     Va DESPUES de aparcar: recien entonces los nodos estan libres para
+     entrar a su fila. */
+  armarFilasCurvar();
 
   const mover = (node, key, contenedor) => {
     if (!node) return;
