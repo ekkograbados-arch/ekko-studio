@@ -67,7 +67,7 @@
    app se comporta exactamente igual que hoy.
    ========================================================================= */
 
-import { TABS, SPECIES, detectTab, speciesOf, isProductElement } from "./capabilities.js";
+import { TABS, SPECIES, detectTab, speciesOf, isProductElement, esFusion } from "./capabilities.js";
 import { isContainmentWrapper } from "./designGeometry.js";
 
 let iniciado = false;
@@ -135,6 +135,12 @@ function tabDeLaSeleccion() {
     if (det === "multiple") {
         const esp = new Set(sel.map(speciesOf).filter(Boolean));
         if (esp.size > 1) return TABS.multiple ? "multiple" : "base";
+        /* R33 · H2: detectTab() ya manda la FUSION unica a "multiple", pero
+           aca la correccion especie-unica la devolvia a "vector" (su especie
+           es VECTOR) y anulaba el cambio: el cliente volvia a caer en la
+           pestana Vector, donde no estan los controles de imagen. Una sola
+           pieza que es fusion es Varios; el resto sigue igual. */
+        if (sel.length === 1 && esFusion(sel[0])) return TABS.multiple ? "multiple" : "base";
         const unica = TAB_DE_ESPECIE[[...esp][0]];
         return unica && TABS[unica] ? unica : "base";
     }
