@@ -9,7 +9,7 @@ para eliminar por completo el delay de red de 2 minutos.
 // 🚀 SILENCIADOR DE CONSOLA GLOBAL: Mantener la consola limpia de logs informativos o repetitivos
 
 
-import { textToCompoundPath, getBuiltinFontCatalog, loadFont } from "./fontToPath.js";
+import { textToCompoundPath, getBuiltinFontCatalog, loadFont, emboldenDelta } from "./fontToPath.js";
 import { stampDesignItem } from "./fusionCore.js";
 import { buildContourRelations, applyContourRecord } from "./holeSemantics.js";
 import { setSemanticKind, VECTOR_KIND } from "./vectorSemantics.js";
@@ -758,10 +758,19 @@ async function applyTextCurveRun(item, curvature, options = {}) {
     const hspace = Number(options.hspace ?? targetItem.data?.hspace ?? 0) || 0;
     const fuente = await loadFont(fontFamily).catch(() => null);
     const chars = Array.from(textString);
+    /* R34: el avance viene de la fuente Regular (el catalogo no trae Bold),
+       pero los glifos de la negrita sintetica se ENGROSAN a cada lado con
+       emboldenDelta: sin ensanchar el avance las letras bold quedarian
+       pegadas o cruzadas sobre el arco. */
+    const pesoNegrita = String(fontWeight || "normal").toLowerCase();
+    const esNegrita = pesoNegrita === "bold" ||
+        (Number.isFinite(Number(pesoNegrita)) && Number(pesoNegrita) >= 600);
     const medidas = chars.map((ch) => {
         let advance = size * 0.6;
         try { advance = fuente?.getAdvanceWidth ? fuente.getAdvanceWidth(ch, size) : advance; } catch (_) {}
-        return Math.abs(Number(advance) || size * 0.6);
+        advance = Math.abs(Number(advance) || size * 0.6);
+        if (esNegrita) advance += 2 * emboldenDelta(size);
+        return advance;
     });
 
     // Longitud total del arco: suma de avances reales mas el espaciado pedido.
@@ -964,6 +973,13 @@ async function applyTextCurveRun(item, curvature, options = {}) {
         parent.insertChild(index, curvedGroup);
     }
     targetItem.remove();
+
+    /* R34 (SUBRAYADO + CURVAR): si el texto vive dentro de un grupo
+       subrayado, la linea es GEOMETRIA HERMANA con los bounds del texto que
+       acaba de salir: al reemplazarlo por el arco hay que rehacerla sobre la
+       geometria nueva (mismo criterio que el hook de applyTextSpacing desde
+       R31). Sin esto, subrayar y luego curvar dejaba la linea vieja. */
+    repintarSubrayadoDe(curvedGroup);
 
     if (window.selectedItem === targetItem) {
         /* La lista se pasa EXPLICITA, no como window.selectedItems.
@@ -2845,15 +2861,15 @@ export function toggleUnderline(item) {
         : resolveTextTarget(owner);
     if (!target) return;
 
-    /* Subrayar un owner agrupado (curvado o espaciado) obligaria a recalcular
-       la linea cada vez que cambiaran la fuente, el cuerpo o el espaciado, y el
-       grupo quedaria a medias: una linea vieja apuntando a una geometria que ya
-       no existe. Se avisa en vez de construir eso. Es el unico caso que
-       rebuildEKKOTextOwner no sabe deshacer. */
-    if (isGroupedText(target)) {
-        notice("El subrayado no se aplica a texto curvado ni espaciado.", { kind: "warn" });
-        return;
-    }
+    /* R34 (REGLA DEL DUEÑO: "si el texto todavia es texto y no vector debe
+       poder aplicar todos los botones"): subrayar texto curvado o espaciado
+       AHORA SE APLICA. El veto era de R31, cuando ningun rebuild repintaba
+       la linea y el grupo quedaba con una linea vieja apuntando a geometria
+       que ya no existia. Hoy TODOS los caminos de reconstruccion rehacen la
+       linea sobre la geometria nueva: setFontAttribute (negrita/cursiva/
+       cuerpo), applyFontFamily (fuente), transformCase (mayusculas),
+       applyTextSpacing (espaciado, desde R31) y applyTextCurve (curvar,
+       R34). La linea sigue siendo geometria hermana del grupo subrayado. */
 
     if (target instanceof paper.Group && target.data?.isUnderlinedGroup) {
         const line = target.children.find(c => c.data?.isUnderlineLine);
