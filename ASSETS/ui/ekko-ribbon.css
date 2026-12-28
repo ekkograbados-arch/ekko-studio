@@ -626,6 +626,25 @@
     width: 90px;
 }
 
+/* R34 (SOLAPE EN EL HOGAR "CURVAR Y ESPACIAR"): #ctxTextCurvature esta
+   forzado a 100px por una regla heredada de styles.css, pero adentro vive
+   icono + rango de 90px + lectura del angulo (~58px) = ~176px: el rango se
+   salia del chip y pisaba la caja Radio (solape de 11px) y la lectura
+   quedaba ENTERRADA debajo de la caja Radio (33px) y de "Girar letras"
+   (19px) — medido en runtime en 1519/1366/1280, reposo y tras curvar.
+   En la cinta el chip es SOLO la barra: sin icono ni lectura, con el rango
+   de 90px completo dentro de sus 100px (padding 4px por lado: 4+90+4 = 98
+   = caja interior con borde de 1px). La fila sigue midiendo 362px: la
+   banda NO gana desborde. La lectura del angulo ya estaba tapada por la
+   caja Radio (no se pierde informacion visible). */
+#topBar .ekko-curvar-fila #ctxTextCurvature {
+    padding: 0 4px !important;
+}
+#topBar .ekko-curvar-fila #ctxTextCurvature > i,
+#topBar .ekko-curvar-fila #ctxBendAngleVal {
+    display: none !important;
+}
+
 .ekko-ribbon-group-body .size-lock-btn {
     width: 26px !important;
     height: 25px !important;
