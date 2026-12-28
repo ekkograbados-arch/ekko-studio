@@ -276,14 +276,37 @@ function injectFontFaces(fonts) {
     styleEl.textContent = css;
 }
 
-function getSelectedTextString() {
-    if (!window.selectedItem) return "EKKO Studio";
-    const target = window.selectedItem.data?.clipGroup ? getPublicOwner(window.selectedItem) : window.selectedItem;
-    if (!target) return "EKKO Studio";
-    if (isPointText(target)) {
-        return target.content || "EKKO Studio";
+/* R34 (LISTA DE FUENTES: "sale una previsualizacion con un texto EKKO
+   Studio"): la muestra del desplegable es SIEMPRE el texto del lienzo.
+   Antes habia cuatro fallbacks con "EKKO Studio" y el que mas se veia era
+   el ultimo: cualquier representacion que no fuera un PointText plano
+   (grupo curvado, espaciado o subrayado —justamente el caso del dueño—)
+   caia ahi. Se resuelve desde cualquier representacion viva:
+   PointText.content, data.textString (curvado/espaciado) o el hijo de
+   texto de un grupo subrayado. Sin texto que mostrar: cadena vacia. */
+function textoDeRepresentacion(item, visto) {
+    if (!item) return null;
+    visto = visto || new Set();
+    if (visto.has(item)) return null;
+    visto.add(item);
+    if (isPointText(item)) return item.content || null;
+    const d = item.data || {};
+    if (typeof d.textString === "string" && d.textString) return d.textString;
+    if (item.children) {
+        for (const hijo of item.children) {
+            if (hijo.data?.isUnderlineLine) continue;
+            const t = textoDeRepresentacion(hijo, visto);
+            if (t) return t;
+        }
     }
-    return "EKKO Studio";
+    return null;
+}
+
+function getSelectedTextString() {
+    if (!window.selectedItem) return "";
+    const target = window.selectedItem.data?.clipGroup ? getPublicOwner(window.selectedItem) : window.selectedItem;
+    if (!target) return "";
+    return textoDeRepresentacion(target) || "";
 }
 
 function getSelectedFontFamily() {
