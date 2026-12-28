@@ -336,7 +336,15 @@ function desmontarPanelPersonalizado() {
     if (!nodosPersonalizadosMontados.length) return;
     const parking = parkingTexto();
     nodosPersonalizadosMontados.forEach(node => {
-        if (node && superficie?.contains(node)) parking.appendChild(node);
+        if (!node || !superficie?.contains(node)) return;
+        /* R33 · P3: el nodo puede venir de una FILA de la cinta (los
+           controles de Curvar/Espaciar viven a la vista en su hogar). Si se
+           devolviera siempre al parking, al cerrar cualquier panel los
+           controles inline desaparecerian del hogar para siempre. El
+           ORIGEN registrado al montar manda; el parking es el respaldo. */
+        const origen = node.__ekkoOrigen;
+        const destino = (origen && origen.isConnected) ? origen : parking;
+        destino.appendChild(node);
     });
     nodosPersonalizadosMontados = [];
 }
@@ -345,6 +353,10 @@ function montarNodoPersonalizado(contenedor, id) {
     const node = el(id);
     if (!node) return null;
     if (node.tagName === "BUTTON") node.classList.add("btn-action");
+    /* De donde salio (fila de la cinta o parking): ahi vuelve al cerrar. */
+    if (!node.__ekkoOrigen || node.__ekkoOrigen === parkingTexto()) {
+        node.__ekkoOrigen = node.parentElement || parkingTexto();
+    }
     contenedor.appendChild(node);
     nodosPersonalizadosMontados.push(node);
     return node;
@@ -835,6 +847,11 @@ function pintar(comando, recentrar) {
         hogar.querySelector(".ekko-ribbon-group-title").textContent = spec.etiqueta;
         hogar.querySelector(".ekko-ribbon-group-body").appendChild(cont);
         cont.classList.add("is-hogar");
+        /* R33 · P1: MEDIDO, con el hogar Curvar abierto la banda tenia
+           1326px de contenido en 1213px de ventana: el hogar derecho
+           quedaba cortado y solo aparecia un chevron sin decir de que.
+           La banda lo desplaza sola hasta dejarlo completo a la vista. */
+        try { hogar.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (_) {}
     } else {
         // Se mide primero con el panel ya en pantalla y luego se coloca: hace
         // falta conocer su ancho real para centrarlo bajo la cinta.
@@ -864,11 +881,40 @@ export function cerrarParametros() {
     try { window.EKKO?.quitarPreviewContorno?.(); } catch (_) {}
 }
 
+/* R33 · P3: con los controles YA A LA VISTA en el hogar "Curvar y
+   espaciar" (caja numerica + barra por nombre), abrir el hogar derecho
+   moveria esos mismos nodos fuera del hogar y dejaria un hueco: el clic
+   ENFOCA la caja numerica de ese nombre (y destella la fila) para que se
+   vea cual es cual. Si los controles NO se ven (banda compacta, otra
+   pestana), manda el camino viejo: hogar derecho con los mismos nodos. */
+const FOCO_POR_COMANDO = Object.freeze({ curvar: "ctxCurveRadius", espaciar: "ctxTextSpacing" });
+
+function enfocarControlEnBanda(comando) {
+    const idFoco = FOCO_POR_COMANDO[comando];
+    const caja = idFoco ? el(idFoco) : null;
+    const barraId = comando === "curvar" ? "ctxTextCurvature" : "ctxTextSpacingSlider";
+    const barra = el(barraId);
+    if (!caja || !barra) return false;
+    const visible = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).display !== "none"; };
+    if (!visible(caja) || !visible(barra)) return false;
+    try { caja.focus({ preventScroll: true }); } catch (_) {}
+    try { caja.select?.(); } catch (_) {}
+    const fila = caja.closest("[data-ekko-fila]") || barra.closest("[data-ekko-fila]");
+    if (fila) {
+        fila.classList.remove("ekko-fila-destello");
+        void fila.offsetWidth;                 // reinicia la animacion
+        fila.classList.add("ekko-fila-destello");
+        setTimeout(() => fila.classList.remove("ekko-fila-destello"), 1200);
+    }
+    return true;
+}
+
 export function alternarParametros(comando) {
     const spec = PARAM_SPECS[comando];
     if (!spec || spec.inline) return;
     if (comandoAbierto === comando) { cerrarParametros(); return; }
     if (comandoAbierto) cerrarParametros();
+    if (FOCO_POR_COMANDO[comando] && enfocarControlEnBanda(comando)) return;
     if (spec.personalizado) {
         const owner = ownerActual();
         if (!owner || spec.alAbrir?.(owner) !== true) return;
