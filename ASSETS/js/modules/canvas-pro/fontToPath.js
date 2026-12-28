@@ -246,10 +246,59 @@ export async function textToCompoundPath(textItem) {
 
     const usable = contours.filter(path => path.segments.length > 1);
     if (!usable.length) return null;
-    // Build semantic topology through the shared contour contract. The old
-    // route used a private bounds/center heuristic and then assumed depth
-    // parity; that made multi-glyph strings such as OO ambiguous.
-    const { nodes } = buildContourRelations(usable, { fillRule: "evenodd" });
+
+    /* R34 (ESTILOS SOBRE TEXTO CONVERTIDO): el catalogo trae UN solo archivo
+       por familia (sin variantes Bold/Italic), asi que opentype devolvia
+       SIEMPRE el Regular: "negrita" y "cursiva" sobre texto curvado o
+       vectorizado no cambiaban ni el ancho ni el dibujo (medido en runtime:
+       los 9 glifos de "HOLA MUNDO" conservaban los mismos anchos de
+       normal -> bold, 289px -> 289px). Se sintetizan aqui, igual que el
+       navegador lo hace con ctx.font cuando pide una variante que no existe. */
+    const peso = String(textItem.fontWeight || "normal").toLowerCase();
+    const estilo = String(textItem.fontStyle || "normal").toLowerCase();
+    const esCursiva = estilo === "italic" || estilo === "oblique";
+    const esNegrita = peso === "bold" || (Number.isFinite(Number(peso)) && Number(peso) >= 600);
+
+    /* CURSIVA SINTETICA = oblicua: se inclina el contorno 12° alrededor de
+       la linea base, igual que la falsa cursiva del navegador para fuentes
+       sin archivo italic. x' = x + (baseline - y)·tan(12°): por encima de la
+       linea base (y menor) el punto se corre a la DERECHA. */
+    if (esCursiva) {
+        const k = Math.tan(12 * Math.PI / 180);
+        const skew = new paper.Matrix(1, 0, -k, 1, k * baselineY, 0);
+        usable.forEach(p => { try { p.transform(skew); } catch (_) {} });
+    }
+
+    const compound = montarCompoundGlifo(usable, textItem.fillColor);
+    if (!compound || !esNegrita) return compound;
+
+    /* NEGRITA SINTETICA = engrosado booleano: la union del glifo con 8
+       traslaciones (4 cardinales + 4 diagonales) lo engrosa a cada lado con
+       relleno REAL —geometria solida para grabado, corte y export—, no un
+       stroke de vista previa. La booleana opera sobre la REGION: la masa
+       crece hacia afuera y los huecos (la O) se achican solos. Si la
+       booleana falla se conserva el glifo Regular en vez de romper la
+       conversion. */
+    const engrosado = engrosarCompound(compound, emboldenDelta(size));
+    return engrosado || compound;
+}
+
+/* Grosor POR LADO de la negrita sintetica, en unidades de lienzo: ~1.9% del
+   cuerpo (a 54px = ~1px por lado, +2px de asta, cercano a la diferencia
+   Real->Bold). Unico origen del numero: applyTextCurveRun ensancha el
+   avance de cada letra con el mismo valor para que las letras bold no
+   terminen pegadas o cruzadas. */
+export function emboldenDelta(size) {
+    return Math.max(0.3, (Number(size) || 42) * 0.019);
+}
+
+/* Monta el CompoundPath final con el contrato de topologia de la app:
+   huecos detectados por buildContourRelations, registros contourIndex/isHole
+   en data, solidos primero, evenodd. Se usa DOS veces: con los contornos
+   recien extraidos de opentype, y con los contornos NUEvos que devuelve la
+   booleana de negrita (que llega sin metadata semantica). */
+function montarCompoundGlifo(paths, fillColorFuente) {
+    const { nodes } = buildContourRelations(paths, { fillRule: "evenodd" });
     const recordPorPath = new Map();
     nodes.forEach(node => {
         const record = {
@@ -281,7 +330,7 @@ export async function textToCompoundPath(textItem) {
        apuntando a la posicion real dentro del CompoundPath. */
     const solidosOrden = [];
     const huecosOrden = [];
-    usable.forEach(path => {
+    paths.forEach(path => {
         const record = recordPorPath.get(path);
         if (record?.originalIsHole === true) huecosOrden.push(path);
         else solidosOrden.push(path);
@@ -289,7 +338,7 @@ export async function textToCompoundPath(textItem) {
     const contornosOrdenados = [...solidosOrden, ...huecosOrden];
     const compound = new paper.CompoundPath({ insert: false, children: contornosOrdenados });
     compound.fillRule = "evenodd";
-    compound.fillColor = textItem.fillColor ? textItem.fillColor.clone() :
+    compound.fillColor = fillColorFuente ? fillColorFuente.clone() :
         new paper.Color("black");
     // The contour coordinates are in one explicit parent-local space. The
     // owner matrix is applied by the caller exactly once, never baked here.
@@ -305,6 +354,48 @@ export async function textToCompoundPath(textItem) {
         originalFillRule: "evenodd", contours: contourMeta,
         hasInternalHoles: contourMeta.some(c => c.originalIsHole) };
     return compound;
+}
+
+/* Union booleana que engrosa la REGION del glifo: crece hacia afuera y los
+   huecos se achican solos (la booleana trabaja sobre el area rellena, no
+   sobre los contornos sueltos, por eso la O no se convierte en una dona
+   sellada). Devuelve null si la booleana falla: el llamador conserva el
+   glifo Regular en vez de romper la conversion entera. */
+function engrosarCompound(compound, d) {
+    try {
+        /* R34: unite() IGNORA la matriz de un CompoundPath con applyMatrix=false
+           (verificado en runtime: la copia trasladada via matriz aterriza sobre
+           el original y la union no crece — 'H'/'l' quedaban intactos mientras
+           la 'o' crecia por casualidad del caso de 2 contornos). La solucion es
+           hornear la matriz de cada operand ANTES de unir: applyMatrix=true
+           vuelca la matriz al contenido y la traslacion queda en los segmentos. */
+        const hornear = item => {
+            if (item && !item.applyMatrix) item.applyMatrix = true;
+            return item;
+        };
+        let acc = hornear(compound.clone({ insert: false }));
+        const dirs = [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [d, -d], [-d, d], [-d, -d]];
+        for (const [dx, dy] of dirs) {
+            const copia = hornear(compound.clone({ insert: false }));
+            copia.translate(new paper.Point(dx, dy));
+            acc = acc.unite(copia, { insert: false });
+            if (!acc) return null;
+            /* El resultado de la booleana tambien puede venir con matriz sin
+               hornear: se hornea YA para que los hijos extraidos despues esten
+               en coordenadas de mundo (montarCompoundGlifo los monta tal cual). */
+            hornear(acc);
+        }
+        if (!acc) return null;
+        const hijos = acc.className === "CompoundPath" ? acc.children.slice() : [acc];
+        if (!hijos.length) return null;
+        /* La booleana devuelve contornos SIN la metadata semantica
+           (contourIndex/isHole/registros): se vuelve a montar con el mismo
+           contrato que el glifo original (huecos re-detectados por
+           topologia, solidos primero, evenodd). */
+        return montarCompoundGlifo(hijos, compound.fillColor);
+    } catch (_) {
+        return null;
+    }
 }
 
 if (typeof window !== "undefined") {
