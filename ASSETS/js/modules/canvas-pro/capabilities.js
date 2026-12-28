@@ -736,8 +736,10 @@ const ALWAYS_TOOLS = Object.entries(TOOLS)
   .map(([name]) => name);
 
 /* Pestanas del modelo de TRES especies.
-   - No existe pestana "Fusion": una fusion es un vector con una imagen
-     adentro, asi que sale en Vector y ahi ofrece Quitar Fusion y Trazar.
+   - No existe pestana "Fusion": una fusion ES un vector con una imagen
+     adentro para las REGLAS de botones, pero su PESTANA es Varios (R33 ·
+     H2): el cliente necesita ahi los controles de IMAGEN y el hogar
+     Fusion con "Quitar Fusion". Ver detectTab().
    - No existe pestana "Grupo": un grupo se clasifica por lo que contiene.
    - "Varios" es para varios objetos SUELTOS apretados a la vez, no para un
      grupo. Un grupo mixto cae aca y lo unico que ofrece es Desagrupar, que es
@@ -771,13 +773,19 @@ export const TABS = Object.freeze({
      Voltear entra porque con varios objetos apretados el espejo sirve igual
      que con uno. removeBg/editCutout/outline por el motivo de siempre: con
      dos imagenes la cinta cae aca y los botones tenian que estar. */
-  multiple: { id: "multiple", label: "Varios",  tools: ["group", "distribute", "align", "ungroup", "measurements", "removeBg", "editCutout", "outline", "flip", "size", "centrar", "solidHole", "boolean", "textToVector", "fusion"] }
+  multiple: { id: "multiple", label: "Varios",  tools: ["group", "distribute", "align", "ungroup", "measurements", "removeBg", "editCutout", "outline", "flip", "size", "centrar", "solidHole", "boolean", "textToVector", "fusion", "unfusion", "editFusionImage"] }
   /* R25: "fusion" faltaba aca y era LA QUEJA DEL DUEÑO ("fusiones no
      responden"): la UNICA seleccion donde fusion.active===true es imagen+
      vector, y esa mezcla SIEMPRE cae en detectTab() -> "multiple". Sin
      "fusion" en esta lista el hogar Fusión quedaba is-empty en la cinta
      aunque la barra contextual lo mostrara (medido r25u: vis:false con
      imagen+silueta). Qoder lo agrega igual; se adopta. */
+  /* R33 · H2: "unfusion" y "editFusionImage" entran por el MISMO motivo
+     aplicado a la NUEVA pestana de la imagen fusionada: detectTab() ya no
+     la manda a Vector, manda a Varios, y sin estas dos herramientas en la
+     lista, al clicar la pestana Varios a mano el filtro de pestana
+     esconderia justamente "Quitar Fusion" (el filtro solo actua cuando el
+     cliente pide la pestana a mano). */
   /* R23: "boolean" faltaba aunque el comentario de arriba (y
      HOGARES_POR_TAB.multiple en ribbonLayout) ya declaraban Booleanas en
      Varios: el hogar se habilitaba y sus 4 botones quedaban OCULTOS (en la
@@ -795,7 +803,20 @@ export function detectTab(selection) {
   const only = [...s.species][0];
   if (only === SPECIES.RASTER) return "image";
       if (only === SPECIES.TEXT) return "text";
-     if (only === SPECIES.VECTOR) return "vector";
+     if (only === SPECIES.VECTOR) {
+    /* R33 · H2 (reclamo medido en la matriz, fila 17): una FUSION es un
+       Group con una imagen adentro, pero speciesOf la reporta VECTOR (ese
+       atajo es correcto para las REGLAS de botones: Quitar Fusion, Trazar),
+       y el cliente caia en la pestana Vector donde NO estan los controles
+       de imagen. En Varios si estan: el hogar IMAGEN (Quitar/Editar Fondo)
+       y el hogar FUSION (Quitar Fusion) estan en HOGARES_POR_TAB.multiple.
+       Se usa esFusion (el predicado canonico de capabilities, ya calculado
+       en describeSelection como s.fusions). La especie NO se toca
+       (describeSelection sigue diciendo vector, asi las reglas y el menu
+       contextual C1F no se mueven); solo cambia la PESTANA. */
+    if (s.count === 1 && s.fusions.length === 1) return "multiple";
+    return "vector";
+  }
   return "base";
 }
 
