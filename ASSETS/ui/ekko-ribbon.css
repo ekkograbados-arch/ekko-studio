@@ -679,6 +679,68 @@
 }
 
 /* -----------------------------------------------------------------------
+   R33 · P3 — FILAS DEL HOGAR "Curvar y espaciar": cada nombre con su
+   CAJA NUMERICA + su BARRA DESLIZABLE a la vista. Las proporciones son
+   las de CUALQUIER otro hogar: chip de 25px, pastilla de etiqueta de
+   25px, caja de 52x20, rango de 90px (las mismas reglas de arriba le
+   pegan por ser descendiente de .ekko-ribbon-group-body).
+   ----------------------------------------------------------------------- */
+.ekko-curvar-fila {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 25px;
+    flex: none;
+}
+
+/* Mismo chip que ".ekko-ribbon-group-body > button": el boton del nombre
+   ahora esta DENTRO de la fila, asi que el selector de hijo directo ya no
+   le pega y sin esta regla quedaria con el chip viejo de styles.css
+   (relleno con !important), distinto del resto de la cinta. */
+.ekko-ribbon-group-body .ekko-curvar-fila > button {
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    height: 25px;
+    padding: 2px 8px !important;
+    border: 0 !important;
+    border-radius: 4px !important;
+    background: transparent !important;
+    color: var(--ekko-text-dark, #1b1e24);
+    font-size: 12px !important;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+    box-sizing: border-box;
+    flex: none;
+    align-self: center;
+    width: auto;
+}
+
+.ekko-ribbon-group-body .ekko-curvar-fila > button:hover {
+    background: rgba(29, 78, 216, 0.08) !important;
+    border-color: transparent !important;
+}
+
+.ekko-ribbon-group-body .ekko-curvar-fila > button .ekko-ic {
+    width: 17px;
+    height: 17px;
+    flex: none;
+}
+
+/* Destello al clicar el nombre: dice "tus controles de este nombre son
+   ESTOS" (commandParameters.enfocarControlEnBanda lo dispara). */
+.ekko-curvar-fila.ekko-fila-destello {
+    animation: ekko-fila-destello 1.2s ease;
+    border-radius: 4px;
+}
+@keyframes ekko-fila-destello {
+    0%   { background: rgba(29, 78, 216, 0.22); }
+    100% { background: transparent; }
+}
+
+/* -----------------------------------------------------------------------
    HOGAR PARÁMETROS (Ronda 15): Contorno/Trazar viven DENTRO de la banda,
    no en una ventana emergente. La superficie pierde todo su look flotante
    (los estilos base están en styles.css) y se comporta como un hogar más.
@@ -713,28 +775,89 @@
 
 .ekko-ribbon-group[data-group="parametros"] .ekko-param-surface.is-texto {
     max-width: min(620px, 52vw);
-    gap: 8px;
+    /* R33 · P1 (dueño: "proporciones parecidas a las de los otros
+       hogares"): el MISMO ritmo que cualquier hogar — chips de 25px,
+       cajas de 52x20, aire de 6px. Antes iba en 28/64x26/8 y el hogar
+       derecho se veia mas grandote que sus hermanos. */
+    gap: 6px;
     flex-wrap: nowrap;
 }
 
 .ekko-param-surface.is-texto .ekko-param-texto-controles {
     flex-wrap: nowrap;
-    gap: 8px;
+    gap: 6px;
 }
 
 .ekko-param-surface.is-texto .toolbar-slider-container {
-    height: 28px;
+    height: 25px;
+    padding: 0 6px;
+    gap: 4px;
 }
 
 .ekko-param-surface.is-texto .toolbar-input-number {
-    width: 64px;
-    height: 26px;
+    width: 52px;
+    height: 20px;
 }
 
 .ekko-param-surface.is-texto .btn-action {
     flex-direction: row;
-    height: 28px;
-    min-height: 28px;
+    height: 25px;
+    min-height: 25px;
+}
+
+/* -----------------------------------------------------------------------
+   R33 · P1 — HOGAR DERECHO (Contorno / Trazar): mismas proporciones que
+   cualquier otro hogar de la cinta. MEDIDO antes del ajuste (runtime):
+   envoltorio 22px, rango 120x16, caja 64x22, segmentos 28px, accion
+   104x26 — todo mas grandote que sus hermanos (chips 25px, cajas 52x20,
+   rangos 90x16). Ahora: fila de 25px, rango 90x16, caja 52x20 con
+   border-box y radio 4px, segmentos de 25px, accion de 25px. El motor no
+   se toca (los domId siguen siendo los mismos); es solo la piel.
+   ----------------------------------------------------------------------- */
+.ekko-ribbon-group[data-group="parametros"] .ekko-param {
+    height: 25px;
+    gap: 6px;
+}
+.ekko-ribbon-group[data-group="parametros"] .ekko-param-label {
+    font-size: 12px;
+    color: var(--ekko-text-dark, #1b1e24);
+}
+.ekko-ribbon-group[data-group="parametros"] .ekko-param-input {
+    width: 90px;
+    height: 16px;
+}
+.ekko-ribbon-group[data-group="parametros"] .ekko-param-number {
+    width: 52px;
+    height: 20px;
+    box-sizing: border-box;
+    padding: 1px 4px;
+    border-radius: 4px;
+    font-size: 12px;
+}
+.ekko-ribbon-group[data-group="parametros"] .ekko-param-value {
+    min-width: 16px;
+    font-size: 11px;
+}
+.ekko-ribbon-group[data-group="parametros"] .ekko-param-fila {
+    gap: 8px;
+}
+.ekko-ribbon-group[data-group="parametros"] .ekko-seg {
+    height: 25px;
+    box-sizing: border-box;
+    border-radius: 4px;
+}
+.ekko-ribbon-group[data-group="parametros"] .ekko-seg-btn {
+    box-sizing: border-box;
+    padding: 3px 10px;
+    font-size: 12px;
+    border-radius: 0;
+}
+.ekko-ribbon-group[data-group="parametros"] .ekko-param-action {
+    height: 25px;
+    box-sizing: border-box;
+    padding: 2px 10px;
+    border-radius: 4px;
+    font-size: 12px;
 }
 
 .ekko-param-surface[data-comando="curvar"] #ctxBendAngleVal {
